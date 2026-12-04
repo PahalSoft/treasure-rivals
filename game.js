@@ -1270,7 +1270,7 @@ function updateTreeOcclusion(dt) {
     let u = ((t.x - a.x) * dx + (t.z - a.z) * dz) / L2;
     u = Math.max(0, Math.min(1, u));
     const px = a.x + dx * u - t.x, pz = a.z + dz * u - t.z, y = a.y + dy * u;
-    const block = u > 0.02 && px * px + pz * pz < t.r * t.r && y < t.top + 0.4 && y > t.y0 - 0.5;
+    const block = cam.view === 'orbit' && u > 0.02 && px * px + pz * pz < t.r * t.r && y < t.top + 0.4 && y > t.y0 - 0.5;
     if (block !== t.hidden) { t.hidden = block; changed = true; }
   }
   if (!changed) return;
@@ -1327,7 +1327,7 @@ function addFlag(h, color) {
   cloth.position.set(-0.22, 1.9, -0.22); cloth.castShadow = true; h.wrap.add(cloth);
   const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color }));
   marker.position.y = 2.6; h.wrap.add(marker);
-  h.cloth = cloth; h.marker = marker;
+  h.cloth = cloth; h.marker = marker; h.pole = pole;
 }
 
 function createCrew(team) {
@@ -1398,6 +1398,8 @@ function updateGroup(g, dt) {
     const h = m.h;
     if (m.hp <= 0) { h.wrap.visible = false; return; }
     h.wrap.visible = true;
+    const hideMe = fpv.hide === m;
+    if (h.hiddenFPV !== hideMe) { h.hiddenFPV = hideMe; [h.model, h.pole, h.cloth, h.marker].forEach(o => o && (o.visible = !hideMe)); }
     const [lx, lz] = FORM[i];
     let tx = g.cx + (lx * ch + lz * sh) * g.formScale;
     let tz = g.cz + (-lx * sh + lz * ch) * g.formScale;
@@ -1704,6 +1706,7 @@ function cinematic(pos, look) {
   cam.goalPos.copy(pos); cam.goalTarget.copy(look);
 }
 function endCinematic(x, z) {
+  if (cam.view !== 'orbit') { cam.mode = 'free'; controls.enabled = false; camera.near = 0.08; camera.updateProjectionMatrix(); return; }
   cam.goalTarget.set(x, heightAt(x, z) + (cam.low ? 8 : 0), z);
   cam.goalPos.copy(cam.goalTarget).add(cam.offset);
   cam.mode = 'return';
@@ -1712,29 +1715,170 @@ function endCinematic(x, z) {
 }
 function updateCamera(dt) {
   const k = 1 - Math.exp(-dt * 2.8);
+  fpv.hide = null;
   if (cam.mode === 'cine' || cam.mode === 'return') {
     camera.position.lerp(cam.goalPos, k);
     controls.target.lerp(cam.goalTarget, k);
-  } else if (cam.follow) {
-    const d = cam.goalTarget.clone().sub(controls.target).multiplyScalar(k);
-    controls.target.add(d); camera.position.add(d);
-    if (d.lengthSq() < 1e-6) cam.follow = false;
-  } else if (!game) {
-    const a = performance.now() / 20000;
-    camera.position.set(Math.sin(a) * 34, 20, Math.cos(a) * 34);
-    controls.target.set(0, 0, 0);
-  }
-  controls.update();
-  if (cam.mode === 'free' && game) {
-    // when zoomed in close, clip the leaves right in front of the lens so the crew stays visible
-    const nr = clamp(camera.position.distanceTo(controls.target) * 0.45 - 1, 0.1, 6);
-    if (Math.abs(nr - camera.near) > 0.05) { camera.near = nr; camera.updateProjectionMatrix(); }
+    controls.update();
+  } else if (game && cam.view === 'fpv') {
+    updateFPV(dt);
+  } else if (game && cam.view === 'drone') {
+    updateDrone(dt);
+  } else {
+    if (cam.follow) {
+      const d = cam.goalTarget.clone().sub(controls.target).multiplyScalar(k);
+      controls.target.add(d); camera.position.add(d);
+      if (d.lengthSq() < 1e-6) cam.follow = false;
+    } else if (!game) {
+      const a = performance.now() / 20000;
+      camera.position.set(Math.sin(a) * 34, 20, Math.cos(a) * 34);
+      controls.target.set(0, 0, 0);
+    }
+    controls.update();
+    if (cam.mode === 'free' && game) {
+      // when zoomed in close, clip the leaves right in front of the lens so the crew stays visible
+      const nr = clamp(camera.position.distanceTo(controls.target) * 0.45 - 1, 0.1, 6);
+      if (Math.abs(nr - camera.near) > 0.05) { camera.near = nr; camera.updateProjectionMatrix(); }
+    }
   }
   if (cam.shake > 0) {
     cam.shake = Math.max(0, cam.shake - dt);
     camera.position.x += (Math.random() - 0.5) * cam.shake * 0.6;
     camera.position.y += (Math.random() - 0.5) * cam.shake * 0.6;
   }
+  updateDroneTags();
+}
+
+// ======================================================================
+// First-person explorer view (👁️) and flyable scout drone (🚁)
+// ======================================================================
+cam.view = 'orbit';
+const fpv = { yaw: 0, pitch: -0.12, lookT: 0, pos: new V3(), bob: 0, init: false, hide: null };
+const drone = { pos: new V3(), yaw: 0, pitch: -0.45, vel: new V3(), joy: { x: 0, y: 0 }, lift: 0, keys: {} };
+const _eul = new THREE.Euler(0, 0, 0, 'YXZ'), _eye = new V3(), _tv = new V3();
+const fpvTeam = () => viewTeam();
+const fpvMember = t => t.members.find(m => m.hp > 0) || t.members[0];
+function syncViewUI() {
+  document.body.classList.toggle('fpv', cam.view === 'fpv');
+  document.body.classList.toggle('drone', cam.view === 'drone');
+  $('fpvBtn').classList.toggle('on', cam.view === 'fpv');
+  $('droneBtn').classList.toggle('on', cam.view === 'drone');
+  $('viewBtn').disabled = cam.view !== 'orbit';
+}
+function setView(v) {
+  if (!game) return;
+  if (v === cam.view) v = 'orbit';
+  const prev = cam.view;
+  cam.view = v;
+  syncViewUI();
+  camera.fov = 42;
+  if (v === 'orbit') {
+    const t = game.teams[game.cur];
+    if (cam.savedOffset) cam.offset.copy(cam.savedOffset);
+    if (cam.mode !== 'free') return;     // a cutscene is playing: it hands the camera back to the orbit view when it ends
+    controls.target.copy(camera.position).add(new V3(0, 0, -8).applyQuaternion(camera.quaternion));
+    cam.goalTarget.set(t.cx, heightAt(t.cx, t.cz) + (cam.low ? 8 : 0), t.cz);
+    cam.goalPos.copy(cam.goalTarget).add(cam.savedOffset || new V3(0, 20, 22));
+    camera.near = 0.1; camera.updateProjectionMatrix();
+    if (cam.mode === 'free') {
+      cam.mode = 'return'; controls.enabled = false;
+      setTimeout(() => { if (cam.mode === 'return') { cam.mode = 'free'; controls.enabled = true; } }, 1200);
+    }
+    return;
+  }
+  if (prev === 'orbit') cam.savedOffset = camera.position.clone().sub(controls.target);
+  controls.enabled = false;
+  camera.near = 0.08; camera.updateProjectionMatrix();
+  if (v === 'fpv') {
+    const t = fpvTeam();
+    fpv.yaw = t.heading + Math.PI; fpv.pitch = -0.12; fpv.init = true; fpv.lookT = 0;
+    banner('👁️ First-person view', ''); setTimeout(() => banner(null), 1100);
+  } else {
+    _eul.setFromQuaternion(camera.quaternion, 'YXZ');
+    drone.pos.copy(camera.position);
+    if (prev === 'fpv') { drone.pos.y += 7; drone.pitch = -0.5; } else drone.pitch = clamp(_eul.x, -1.3, 0.4);
+    drone.yaw = _eul.y; drone.vel.set(0, 0, 0);
+    banner('🚁 Scout drone launched', ''); setTimeout(() => banner(null), 1100);
+  }
+}
+function updateFPV(dt) {
+  const t = fpvTeam(), m = fpvMember(t);
+  if (!m.h) return;
+  fpv.hide = m;
+  const w = m.h.wrap.position, moving = !!t.route;
+  _eye.set(w.x, w.y + 1.55, w.z);
+  if (moving) { fpv.bob += dt * 9; _eye.y += Math.sin(fpv.bob) * 0.045; }
+  // turn to face the way the crew walks, unless the player looked around a moment ago
+  if (moving && performance.now() - fpv.lookT > 1500) fpv.yaw = lerpAngle(fpv.yaw, t.heading + Math.PI, 1 - Math.exp(-dt * 3));
+  if (fpv.init) { fpv.pos.copy(_eye); fpv.init = false; } else fpv.pos.lerp(_eye, 1 - Math.exp(-dt * 12));
+  camera.position.copy(fpv.pos);
+  _eul.set(fpv.pitch, fpv.yaw, 0); camera.quaternion.setFromEuler(_eul);
+  if (Math.abs(camera.near - 0.08) > 0.01) { camera.near = 0.08; camera.updateProjectionMatrix(); }
+}
+const DRONE_LIM = W * TS / 2 + 16;
+function updateDrone(dt) {
+  const K2 = drone.keys;
+  const f = drone.joy.y + (K2.KeyW ? 1 : 0) - (K2.KeyS ? 1 : 0);
+  const sd = drone.joy.x + (K2.KeyD ? 1 : 0) - (K2.KeyA ? 1 : 0);
+  const u = drone.lift + (K2.KeyE ? 1 : 0) - (K2.KeyQ ? 1 : 0);
+  const fx = -Math.sin(drone.yaw), fz = -Math.cos(drone.yaw), rx = Math.cos(drone.yaw), rz = -Math.sin(drone.yaw);
+  const sp = 12 + Math.max(0, drone.pos.y - 10) * 0.25;
+  _tv.set((fx * f + rx * sd) * sp, u * 8, (fz * f + rz * sd) * sp);
+  drone.vel.lerp(_tv, 1 - Math.exp(-dt * 4));
+  drone.pos.addScaledVector(drone.vel, dt);
+  drone.pos.x = clamp(drone.pos.x, -DRONE_LIM, DRONE_LIM);
+  drone.pos.z = clamp(drone.pos.z, -DRONE_LIM * 0.8, DRONE_LIM * 0.8);
+  drone.pos.y = clamp(drone.pos.y, Math.max(heightAt(drone.pos.x, drone.pos.z), waterY()) + 2.2, 48);
+  const hover = Math.sin(performance.now() / 700) * 0.05;
+  camera.position.copy(drone.pos); camera.position.y += hover;
+  const roll = -clamp((drone.vel.x * rx + drone.vel.z * rz) / sp, -1, 1) * 0.12;
+  _eul.set(drone.pitch, drone.yaw, roll); camera.quaternion.setFromEuler(_eul);
+  if (Math.abs(camera.near - 0.1) > 0.01) { camera.near = 0.1; camera.updateProjectionMatrix(); }
+  $('droneAlt').textContent = `ALT ${Math.round(drone.pos.y - Math.max(0, heightAt(drone.pos.x, drone.pos.z)))} m`;
+}
+// look around by dragging (one finger or the mouse) in first-person and drone views
+let lookPtr = null;
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (cam.view !== 'orbit' && !MG.active) lookPtr = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+addEventListener('pointermove', e => {
+  if (!lookPtr || e.pointerId !== lookPtr.id || cam.view === 'orbit' || cam.mode !== 'free' || MG.active) return;
+  const dx = e.clientX - lookPtr.x, dy = e.clientY - lookPtr.y;
+  lookPtr.x = e.clientX; lookPtr.y = e.clientY;
+  const o = cam.view === 'fpv' ? fpv : drone, sens = 0.0045 * (camera.fov / 42);
+  o.yaw += dx * sens; o.pitch = clamp(o.pitch + dy * sens, -1.35, 0.9);
+  if (cam.view === 'fpv') fpv.lookT = performance.now();
+});
+addEventListener('pointerup', e => { if (lookPtr && e.pointerId === lookPtr.id) lookPtr = null; });
+addEventListener('pointercancel', e => { if (lookPtr && e.pointerId === lookPtr.id) lookPtr = null; });
+addEventListener('keydown', e => { if (cam.view === 'drone' && !(e.target && e.target.tagName === 'INPUT')) drone.keys[e.code] = true; });
+addEventListener('keyup', e => { drone.keys[e.code] = false; });
+addEventListener('blur', () => { drone.keys = {}; });
+// drone scanner: floating tags over shrines, crates, animals, the rival crew and the X
+const TAGMAT = Object.fromEntries(Object.entries({ shrine: '💎', crate: '📦', tiger: '🐅', croc: '🐊', red: '🔴', blue: '🔵', x: '❌', camp: '⛺' })
+  .map(([k, e]) => [k, new THREE.SpriteMaterial({ map: emojiTex(e), transparent: true, depthTest: false })]));
+const tagPool = [];
+const tagGroup = new THREE.Group(); scene.add(tagGroup);
+function updateDroneTags() {
+  const on = !!(game && world && cam.view === 'drone' && cam.mode === 'free');
+  tagGroup.visible = on;
+  if (!on) return;
+  const v = viewTeam(), list = [];
+  for (const sh of world.shrineObjs) if (!v.pieces.has(sh.id)) list.push(['shrine', sh.gem.position.x, sh.gy + 1, sh.gem.position.z]);
+  for (const c of world.crateObjs) if (!c.taken) list.push(['crate', c.mesh.position.x, c.mesh.position.y + 1.2, c.mesh.position.z]);
+  for (const a of world.animals) list.push([a.kind === 'tiger' ? 'tiger' : 'croc', a.cx, Math.max(heightAt(a.cx, a.cz), waterY()) + 2, a.cz]);
+  for (const t of game.teams) list.push([t.id ? 'blue' : 'red', t.cx, groundY(t.cx, t.cz) + 3.4, t.cz]);
+  if (v.pieces.size >= 3 && !game.dug) { const c = tileCenter(world.treasure.x, world.treasure.y); list.push(['x', c.x, heightAt(c.x, c.z) + 1.6, c.z]); }
+  if (game.carrier === v) { const c = tileCenter(v.startX, v.startY); list.push(['camp', c.x, heightAt(c.x, c.z) + 2.4, c.z]); }
+  while (tagPool.length < list.length) { const sp = new THREE.Sprite(TAGMAT.shrine); sp.renderOrder = 9; tagPool.push(sp); tagGroup.add(sp); }
+  tagPool.forEach((sp, i) => {
+    const it = list[i];
+    sp.visible = !!it;
+    if (!it) return;
+    sp.material = TAGMAT[it[0]];
+    sp.position.set(it[1], it[2], it[3]);
+    sp.scale.setScalar(clamp(camera.position.distanceTo(sp.position) * 0.055, 0.9, 3.2));
+  });
 }
 
 // ======================================================================
@@ -3127,7 +3271,8 @@ function startGame() {
   document.body.classList.add('playing');
   $('log').innerHTML = '';
   buildSide();
-  cam.mode = 'free'; controls.enabled = true; camera.near = 0.1; camera.updateProjectionMatrix();
+  cam.mode = 'free'; controls.enabled = true; camera.near = 0.1; camera.fov = 42; camera.updateProjectionMatrix();
+  cam.view = 'orbit'; syncViewUI();
   const st = game.teams[game.cur];
   controls.target.set(st.cx, 0, st.cz); camera.position.set(st.cx * 0.6, 20, st.cz + 22);
   log(`🗺️ The hunt begins at the ${setting}! Your map is torn: find 2 more pieces at the glowing shrines 💎, dig at the X, then carry the chest home to camp ⛺.`);
@@ -3151,6 +3296,8 @@ $('fab').onclick = humanRoll;
 $('focusBtn').onclick = () => {
   if (!game) return;
   const t = game.teams[game.cur];
+  if (cam.view === 'fpv' && cam.mode === 'free') { fpv.yaw = fpvTeam().heading + Math.PI; fpv.pitch = -0.12; fpv.lookT = 0; return; }
+  if (cam.view === 'drone' && cam.mode === 'free') { drone.pos.set(t.cx, groundY(t.cx, t.cz) + 14, t.cz + 12); drone.yaw = 0; drone.pitch = -0.85; drone.vel.set(0, 0, 0); return; }
   // safety net: if the camera is stuck in a cutscene shot with nothing playing, hand it back to the player
   if (cam.mode !== 'free' && !MG.active && !game.over && ['roll', 'move'].includes(game.state)) { endCinematic(t.cx, t.cz); return; }
   focusOn(t.cx, t.cz);
@@ -3163,7 +3310,7 @@ $('muteBtn').onclick = () => { SFX.init(); SFX.toggleMute(); muteIcon(); };
 $('volSlider').oninput = e => { SFX.init(); SFX.setVolume(+e.target.value); if (SFX.muted && +e.target.value > 0) { SFX.toggleMute(); muteIcon(); } };
 cam.low = false;
 $('viewBtn').onclick = () => {
-  if (cam.mode !== 'free') return;
+  if (cam.mode !== 'free' || cam.view !== 'orbit') return;
   cam.low = !cam.low;
   const tg = controls.target, off = camera.position.clone().sub(tg), az = Math.atan2(off.x, off.z);
   const pitch = cam.low ? 0.06 : 0.74, dist = cam.low ? 24 : 29;
@@ -3177,12 +3324,39 @@ $('viewBtn').onclick = () => {
 };
 function zoomBy(f) {
   if (cam.mode !== 'free') return;
+  if (cam.view === 'fpv') { camera.fov = clamp(camera.fov * (f < 1 ? 0.8 : 1.25), 22, 70); camera.updateProjectionMatrix(); return; }
+  if (cam.view === 'drone') { drone.pos.addScaledVector(new V3(0, 0, -1).applyQuaternion(camera.quaternion), f < 1 ? 5 : -5); return; }
   const off = camera.position.clone().sub(controls.target);
   const d = clamp(off.length() * f, controls.minDistance, controls.maxDistance);
   cam.follow = false;
   const t0 = camera.position.clone(), t1 = controls.target.clone().add(off.setLength(d)), st = performance.now();
   const tick = () => { const k = Math.min(1, (performance.now() - st) / 250); camera.position.lerpVectors(t0, t1, 1 - (1 - k) ** 2); if (k >= 1) tickers.delete(tick); };
   tickers.add(tick);
+}
+$('fpvBtn').onclick = () => setView('fpv');
+$('droneBtn').onclick = () => setView('drone');
+{
+  // drone joystick (left thumb) and altitude buttons
+  const joy = $('joy'), knob = $('joyKnob');
+  let jp = null;
+  const setJ = e => {
+    const r = joy.getBoundingClientRect(), R2 = r.width / 2;
+    let x = (e.clientX - r.left - R2) / R2, y = (e.clientY - r.top - R2) / R2;
+    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    drone.joy.x = x; drone.joy.y = -y;
+    knob.style.transform = `translate(${x * R2 * 0.6}px, ${y * R2 * 0.6}px)`;
+  };
+  joy.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); jp = e.pointerId; joy.setPointerCapture(e.pointerId); setJ(e); });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === jp) setJ(e); });
+  const endJ = e => { if (e.pointerId !== jp) return; jp = null; drone.joy.x = drone.joy.y = 0; knob.style.transform = ''; };
+  joy.addEventListener('pointerup', endJ); joy.addEventListener('pointercancel', endJ);
+  const hold = (id, v) => {
+    const b = $(id);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); drone.lift = v; b.setPointerCapture(e.pointerId); });
+    const up = () => { drone.lift = 0; };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  };
+  hold('liftUp', 1); hold('liftDown', -1);
 }
 $('zoomIn').onclick = () => zoomBy(0.65);
 $('zoomOut').onclick = () => zoomBy(1.5);
@@ -3208,7 +3382,7 @@ $('againBtn').onclick = () => {
   document.body.classList.remove('playing');
   tickers.clear();
   game = null;
-  cam.mode = 'free'; controls.enabled = true;
+  cam.mode = 'free'; controls.enabled = true; cam.view = 'orbit'; syncViewUI(); camera.fov = 42; camera.updateProjectionMatrix();
   buildWorld(genMap(setting), setting);
   applyWeather('day');
   $('start').style.display = 'flex';
@@ -3262,4 +3436,4 @@ frame();
     $('loadErr').textContent = 'Could not load the 3D models in assets/. Open the game through a local web server, not as a file.';
   });
 }
-window.__TR = { get game() { return game; }, get world() { return world; }, camera, controls, startGame, humanRoll, performMove, pathTo, reachable, ambush, MG, tickers, animalsAct, animalAttack, useItem, newRound, applyWeather, setTide, ANIMALS, cam, cinematic, endCinematic, V3, startTurn, SFX, floatAt, sparkles, slowmo, skyWeather, TUT, LEVELS, get difficulty() { return difficulty; }, bestTile, goalText };
+window.__TR = { get game() { return game; }, get world() { return world; }, camera, controls, startGame, humanRoll, setView, fpv, drone, performMove, pathTo, reachable, ambush, MG, tickers, animalsAct, animalAttack, useItem, newRound, applyWeather, setTide, ANIMALS, cam, cinematic, endCinematic, V3, startTurn, SFX, floatAt, sparkles, slowmo, skyWeather, TUT, LEVELS, get difficulty() { return difficulty; }, bestTile, goalText };

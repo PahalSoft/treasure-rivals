@@ -119,6 +119,30 @@
   body:not(.playing) #goalChip:not(:empty), body:not(.playing) #goalChip { display: none; }
   .floatTxt { position: fixed; left: 0; top: 0; font: 800 22px Georgia, serif; white-space: nowrap; pointer-events: none; z-index: 7;
     text-shadow: 0 2px 4px #000, 0 0 10px rgba(0,0,0,.7); will-change: transform; }
+  #top button.ghost.on { background: #f2c14e; color: #2a1a05; }
+  #top button:disabled { opacity: .45; }
+  #droneHud, #fpvHud { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+  body.playing.drone #droneHud, body.playing.fpv #fpvHud { display: block; }
+  body.drone #logWrap, body.drone #zoomBox { display: none !important; }
+  #droneHud .br { position: absolute; width: 44px; height: 44px; border: 3px solid rgba(255,255,255,.75); }
+  #droneHud .tl { left: 14%; top: 18%; border-right: 0; border-bottom: 0; }
+  #droneHud .tr { right: 14%; top: 18%; border-left: 0; border-bottom: 0; }
+  #droneHud .bl { left: 14%; bottom: 16%; border-right: 0; border-top: 0; }
+  #droneHud .brr { right: 14%; bottom: 16%; border-left: 0; border-top: 0; }
+  #droneTop { position: absolute; left: 50%; top: 18%; transform: translate(-50%, -140%); color: #fff; font: 700 14px/1 ui-monospace, Menlo, monospace;
+    text-shadow: 0 1px 3px #000; letter-spacing: .06em; white-space: nowrap; }
+  #rec { color: #ff4a3a; animation: blink 1s steps(2) infinite; margin: 0 10px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #droneHelp, #fpvHelp { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); color: #fff; font-size: 12px; text-shadow: 0 1px 3px #000;
+    background: rgba(0,0,0,.35); padding: 4px 10px; border-radius: 10px; white-space: nowrap; max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis; }
+  body.fpv #fpvHelp { bottom: auto; top: 110px; }
+  #joy { position: absolute; left: 26px; bottom: 40px; width: 130px; height: 130px; border-radius: 50%; background: rgba(0,0,0,.28);
+    border: 3px solid rgba(255,255,255,.55); pointer-events: auto; touch-action: none; display: grid; place-items: center; }
+  #joyKnob { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 3px 10px rgba(0,0,0,.4); pointer-events: none; }
+  #liftBox { position: absolute; right: 22px; bottom: 130px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+  #liftBox button { width: 60px; height: 60px; border-radius: 50%; font-size: 24px; padding: 0; background: rgba(0,0,0,.45); color: #fff;
+    border: 3px solid rgba(255,255,255,.55); touch-action: none; }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); }
   #zoomBox { right: 18px; bottom: 118px; flex-direction: column; gap: 8px; z-index: 7; }
   #zoomBox button { width: 52px; height: 52px; border-radius: 50%; font-size: 22px; padding: 0; background: rgba(14,22,16,.78); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
   @media (max-width: 1100px) {
@@ -136,6 +160,9 @@
     #top h1 { display: none; }
     #fab, #actions { bottom: 128px; }
     #zoomBox { bottom: 216px; right: 22px; }
+    #joy { width: 112px; height: 112px; left: 16px; bottom: 30px; }
+    #liftBox { bottom: 120px; }
+    #droneHelp { display: none; }
     #zoomBox button { width: 46px; height: 46px; }
     #fab { width: 74px; height: 74px; font-size: 34px; }
     #actions { right: 102px; }
@@ -201,6 +228,8 @@
   <span class="chip" id="weatherChip">☀️ Day</span>
   <button class="ghost" id="focusBtn" title="Center camera on current crew">🎯<span class="lbl"> Focus</span></button>
   <button class="ghost" id="viewBtn" title="Switch between a low sky view and a top-down view">🌄<span class="lbl"> Sky</span></button>
+  <button class="ghost" id="fpvBtn" title="First-person view: see through your leader's eyes">👁️<span class="lbl"> FPV</span></button>
+  <button class="ghost" id="droneBtn" title="Fly a scout drone over the map">🚁<span class="lbl"> Drone</span></button>
   <button class="ghost" id="sideBtn" title="Show or hide the maps">📜<span class="lbl"> Maps</span></button>
   <span class="chip" id="soundBox"><button class="ghost" id="muteBtn" title="Sound on/off">🔊</button><input type="range" id="volSlider" min="0" max="1" step="0.05" title="Volume"></span>
   <button class="ghost" id="fullBtn" title="Full screen">⛶</button>
@@ -222,6 +251,14 @@
 </div>
 <div id="banner"></div>
 <button id="fab" title="Roll the dice">🎲</button>
+<div id="droneHud">
+  <div class="br tl"></div><div class="br tr"></div><div class="br bl"></div><div class="br brr"></div>
+  <div id="droneTop">🚁 SCOUT DRONE <span id="rec">● REC</span> <span id="droneAlt">ALT 0 m</span></div>
+  <div id="droneHelp">Drag to look · joystick or W A S D to fly · ▲▼ or E / Q to climb and dive · 💎 shrine 📦 crate 🐅🐊 animals 🔴🔵 crews</div>
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div id="liftBox"><button id="liftUp" title="Fly up">▲</button><button id="liftDown" title="Fly down">▼</button></div>
+</div>
+<div id="fpvHud"><div id="crosshair"></div><div id="fpvHelp">👁️ First-person · drag to look around · tap a glowing square to march · ➕➖ zoom</div></div>
 <div class="hud" id="zoomBox"><button id="zoomIn" title="Zoom in">➕</button><button id="zoomOut" title="Zoom out">➖</button></div>
 <div id="actions"></div>
 <div class="overlay" id="bigMap"><div id="bigMapBox"><h2 id="bigMapTitle"></h2><canvas id="bigMapCanvas"></canvas><p>Tap anywhere to close</p></div></div>
@@ -235,6 +272,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=22"></script>
+<script type="module" src="game.js?v=23"></script>
 </body>
 </html>
