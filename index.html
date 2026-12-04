@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treasure Rivals 3D</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><defs><radialGradient id=%22b%22 cx=%2250%%22 cy=%2240%%22 r=%2270%%22><stop offset=%220%22 stop-color=%22%233f8a4a%22/><stop offset=%221%22 stop-color=%22%230f3a24%22/></radialGradient></defs><rect x=%222%22 y=%222%22 width=%2296%22 height=%2296%22 rx=%2222%22 fill=%22url(%23b)%22 stroke=%22%23f2c14e%22 stroke-width=%224%22/><text x=%2213%22 y=%2274%22 font-size=%2260%22>🏆</text><circle cx=%2272%22 cy=%2272%22 r=%2218%22 fill=%22%23fff8e6%22/><text x=%2256%22 y=%2284%22 font-size=%2230%22>🧭</text></svg>">
+<style>
+  :root { --gold: #f2c14e; --ink: #2b1d0e; --parch: #ead7a8; --panel: rgba(18, 28, 20, .82); --text: #f3eedf; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1a12; color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; margin: 0; }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; touch-action: none; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 10px 18px; cursor: pointer;
+    background: var(--gold); color: #2b1d0e; box-shadow: 0 3px 0 #a37a1c; }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #a37a1c; }
+  button:disabled { opacity: .5; cursor: default; transform: none; }
+  button.ghost { background: rgba(255,255,255,.14); color: var(--text); box-shadow: none; padding: 8px 12px; }
+
+  /* start screen */
+  #start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20;
+    background: linear-gradient(180deg, rgba(0,0,0,.15), rgba(0,0,0,.55)); overflow-y: auto; }
+  #startBox { max-width: 760px; width: 100%; padding: 28px; background: var(--parch); color: var(--ink); border-radius: 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6), inset 0 0 70px rgba(120,80,20,.4); max-height: calc(100vh - 32px); overflow-y: auto; }
+  #startBox h1 { font-size: 44px; text-align: center; }
+  .tag { text-align: center; margin: 4px 0 18px; font-style: italic; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; margin: 10px 0 14px; }
+  .choice { flex: 1; min-width: 180px; border: 3px solid transparent; background: rgba(255,255,255,.4); border-radius: 14px;
+    padding: 12px; cursor: pointer; text-align: center; }
+  .choice.sel { border-color: #8a5a1b; background: rgba(255,255,255,.78); }
+  .choice .big { font-size: 34px; }
+  label.field { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+  label.field input { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 2px solid #b08a4a; background: #fff8e6; }
+  .how { background: rgba(255,255,255,.45); border-radius: 12px; padding: 10px 18px; font-size: 14px; line-height: 1.5; }
+  .how ul { margin: 6px 0; padding-left: 20px; }
+  #startBtn { display: block; margin: 18px auto 0; font-size: 20px; padding: 12px 40px; }
+
+  /* HUD */
+  .hud { position: fixed; z-index: 5; display: none; }
+  body.playing .hud { display: flex; }
+  #top { top: 12px; left: 12px; right: 12px; align-items: center; gap: 10px; flex-wrap: wrap; pointer-events: none; }
+  #top > * { pointer-events: auto; }
+  #top h1 { font-size: 22px; color: var(--gold); text-shadow: 0 2px 6px rgba(0,0,0,.7); margin-right: auto; }
+  #turnLabel { font-weight: 700; padding: 8px 14px; border-radius: 10px; background: var(--panel); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  #dice { width: 44px; height: 44px; border-radius: 10px; background: #fff; color: #222; font-size: 24px; font-weight: 800;
+    display: grid; place-items: center; box-shadow: 0 3px 0 #999; }
+  #side { top: 70px; right: 12px; width: 290px; max-height: calc(100vh - 84px); overflow-y: auto; flex-direction: column; gap: 10px; }
+  #side.hidden { display: none !important; }
+  .card { background: var(--panel); border-radius: 14px; overflow: hidden; border: 3px solid transparent; backdrop-filter: blur(6px); }
+  .card.active { border-color: var(--gold); box-shadow: 0 0 20px rgba(242,193,78,.35); }
+  .card .head { padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; }
+  .card .head h3 { font-size: 17px; }
+  .members { padding: 6px 12px; font-size: 13px; }
+  .member { display: flex; justify-content: space-between; padding: 1px 0; }
+  .member.out { opacity: .4; text-decoration: line-through; }
+  .status { padding: 0 12px 4px; font-size: 12px; color: var(--gold); min-height: 16px; }
+  .mapLabel { padding: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
+  .card canvas { display: block; width: calc(100% - 24px); margin: 4px 12px 12px; border-radius: 6px; }
+  #logWrap { left: 12px; bottom: 12px; width: min(400px, calc(100vw - 24px)); flex-direction: column; gap: 6px; }
+  #hint { font-size: 12px; text-shadow: 0 1px 3px #000; opacity: .9; }
+  #log { margin: 0; background: var(--panel); border-radius: 12px; padding: 8px 12px; height: 130px; overflow-y: auto; font-size: 13px; list-style: none; }
+  #log li { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+  #log li:first-child { color: #fff; font-weight: 600; }
+
+  /* mini-game panel */
+  #mg { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(620px, calc(100vw - 24px)); z-index: 8;
+    background: rgba(234,215,168,.95); color: var(--ink); border-radius: 16px; padding: 14px 18px; display: none;
+    box-shadow: 0 14px 40px rgba(0,0,0,.55); }
+  #mg.show { display: block; }
+  #mg h2 { font-size: 22px; text-align: center; }
+  #mg p { margin: 4px 0 8px; text-align: center; font-size: 13px; }
+  #mgStatus { text-align: center; font-weight: 700; font-size: 15px; min-height: 20px; }
+  #meter { position: relative; height: 26px; margin: 10px 4px 4px; background: #7a2a22; border: 2px solid #000; border-radius: 6px; overflow: visible; }
+  #zone { position: absolute; top: 0; bottom: 0; background: #3ccf6a; }
+  #crit { position: absolute; top: 0; bottom: 0; background: #ffd84a; }
+  #needle { position: absolute; top: -8px; bottom: -8px; width: 5px; margin-left: -2px; background: #fff; border: 1px solid #000; border-radius: 2px; }
+  #raftBtns { display: none; gap: 12px; justify-content: center; margin-top: 8px; }
+  #raftBtns button { font-size: 22px; padding: 10px 34px; }
+  #banner { position: fixed; left: 0; right: 0; top: 38%; text-align: center; z-index: 9; pointer-events: none;
+    font: bold clamp(34px, 7vw, 64px) Georgia, serif; color: var(--gold); text-shadow: 0 4px 18px rgba(0,0,0,.85); display: none; }
+  #banner.good { color: #7ef08a; } #banner.bad { color: #ff7b6b; }
+  .chip { padding: 7px 12px; border-radius: 10px; background: var(--panel); font-weight: 600; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  #fab { position: fixed; right: 18px; bottom: 18px; width: 86px; height: 86px; border-radius: 50%; font-size: 40px; z-index: 6;
+    display: none; place-items: center; padding: 0; box-shadow: 0 6px 0 #a37a1c, 0 10px 30px rgba(0,0,0,.5); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { transform: scale(1.07); } }
+  #actions { position: fixed; right: 116px; bottom: 22px; z-index: 6; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 140px); }
+  #actions .act { display: flex; flex-direction: column; align-items: center; padding: 6px 10px; min-width: 64px; background: rgba(234,215,168,.95); }
+  #actions .act span { font-size: 26px; line-height: 1.1; }
+  #actions .act small { font-size: 11px; }
+  #note { z-index: 28; }
+  #bigMap { z-index: 27; background: rgba(0,0,0,.7); }
+  #bigMapBox { text-align: center; color: var(--parch); }
+  #bigMapBox h2 { font-size: 22px; margin-bottom: 8px; }
+  #bigMapCanvas { width: min(94vw, calc((100vh - 110px) * 1.5)); height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 12px 30px rgba(0,0,0,.6)); }
+  #bigMapBox p { font-size: 13px; opacity: .8; margin: 8px 0 0; }
+  .card canvas { cursor: zoom-in; }
+  #noteBox { background: var(--parch); color: var(--ink); border-radius: 16px; padding: 22px 26px; max-width: 420px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6), inset 0 0 50px rgba(120,80,20,.35); }
+  #noteIcon { font-size: 46px; }
+  #noteBox h2 { font-size: 24px; margin: 6px 0; }
+  #noteBox p { font-size: 15px; line-height: 1.45; }
+  #flash { position: fixed; inset: 0; background: #f00; opacity: 0; pointer-events: none; z-index: 4; }
+
+  /* win */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 30; padding: 12px; }
+  .overlay.show { display: flex; }
+  #win { align-items: flex-end; background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,.5)); }
+  #winBox { background: var(--parch); color: var(--ink); border-radius: 16px; padding: 24px; max-width: 520px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  #winBox h2 { font-size: 28px; margin-bottom: 8px; }
+  #loadErr { color: #a1261b; font-weight: 700; text-align: center; }
+  #top button.ghost, #top .chip { background: rgba(14,22,16,.72); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  #soundBox { display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; }
+  #soundBox button { padding: 6px 8px; }
+  #volSlider { width: 80px; accent-color: var(--gold); }
+  #goalChip { top: 64px; left: 50%; transform: translateX(-50%); max-width: min(620px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 20px;
+    background: rgba(20,14,6,.72); color: #ffe9a8; font-weight: 700; font-size: 15px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); pointer-events: none; }
+  body:not(.playing) #goalChip:not(:empty), body:not(.playing) #goalChip { display: none; }
+  .floatTxt { position: fixed; left: 0; top: 0; font: 800 22px Georgia, serif; white-space: nowrap; pointer-events: none; z-index: 7;
+    text-shadow: 0 2px 4px #000, 0 0 10px rgba(0,0,0,.7); will-change: transform; }
+  #zoomBox { right: 18px; bottom: 118px; flex-direction: column; gap: 8px; z-index: 7; }
+  #zoomBox button { width: 52px; height: 52px; border-radius: 50%; font-size: 22px; padding: 0; background: rgba(14,22,16,.78); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+  @media (max-width: 1100px) {
+    #top { gap: 6px; }
+    #top h1 { display: none; }
+    #top .lbl { display: none; }
+    #top button.ghost { padding: 7px 9px; }
+    #volSlider { width: 60px; }
+  }
+  @media (max-width: 760px) {
+    #goalChip { top: auto; bottom: 214px; font-size: 13px; }
+    #volSlider { width: 56px; }
+    #side { width: 250px; }
+    #log { height: 90px; }
+    #top h1 { display: none; }
+    #fab, #actions { bottom: 128px; }
+    #zoomBox { bottom: 216px; right: 22px; }
+    #zoomBox button { width: 46px; height: 46px; }
+    #fab { width: 74px; height: 74px; font-size: 34px; }
+    #actions { right: 102px; }
+    #hint { display: none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/jsm/" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="flash"></div>
+
+<div id="start">
+  <div id="startBox">
+    <h1>🗺️ Treasure Rivals</h1>
+    <p class="tag">Two leaders. Two crews of five. One buried treasure.</p>
+    <h3>Where is the treasure hidden?</h3>
+    <div class="row" id="settingRow">
+      <div class="choice sel" data-v="jungle"><div class="big">🌴🐅</div><b>The Jungle</b><br><small>Tigers, Crocodile River, Thunder Peaks, bandits</small></div>
+      <div class="choice" data-v="seashore"><div class="big">🏝️🐊</div><b>The Seashore</b><br><small>Tides, piranhas, crocodiles, sea cliffs, pirates</small></div>
+    </div>
+    <h3>Who is playing?</h3>
+    <div class="row" id="modeRow">
+      <div class="choice sel" data-v="ai"><div class="big">🧑 vs 🤖</div><b>Vs Computer</b></div>
+      <div class="choice" data-v="2p"><div class="big">🧑 vs 🧑</div><b>2 Players</b><br><small>take turns on one screen</small></div>
+    </div>
+    <div id="diffWrap">
+      <h3>How tough is the computer?</h3>
+      <div class="row" id="diffRow">
+        <div class="choice" data-v="easy"><div class="big">🙂</div><b>Easy</b><br><small>slow, clumsy rival; weaker foes</small></div>
+        <div class="choice sel" data-v="normal"><div class="big">😎</div><b>Normal</b><br><small>a fair race</small></div>
+        <div class="choice" data-v="hard"><div class="big">😈</div><b>Hard</b><br><small>sneaky traps, tougher beasts</small></div>
+      </div>
+    </div>
+    <div class="row">
+      <label class="field">🔴 Red team leader <input id="nameA" value="Captain Rhea" maxlength="18"></label>
+      <label class="field">🔵 Blue team leader <input id="nameB" value="Chief Toro" maxlength="18"></label>
+    </div>
+    <div class="how">
+      <b>How to play</b>
+      <ul>
+        <li>Each crew has 5 members: 👑 Leader, 🧗 Climber, 🛶 Rafter, ⚔️ Fighter and 🔭 Scout.</li>
+        <li>Your <b>treasure map is torn</b>. Visit 2 glowing 💎 shrines to find the missing pieces. With all 3 pieces the <b style="color:#b3261e">red X</b> appears.</li>
+        <li>Tap 🎲 to roll, then tap a glowing spot (tap it again to march). Drag with one finger to look around, and pinch to zoom.</li>
+        <li>Orange spots start an adventure: <b>raft</b> the river or <b>climb</b> the cliffs. Beware 🐅 tigers, 🐊 crocodiles, quicksand, bandits and rickety rope bridges: every bridge sways as you cross, so tap ◀ / ▶ to keep your balance or it snaps!</li>
+        <li>Open 📦 crates for gear: 🪢 rope, 🩹 medkit, 🔪 machete, 🪵 logs, 🔥 torch, 🧭 compass, and 🪤 traps to hide for your rival.</li>
+        <li>Dig up the chest and <b>carry it home to your camp ⛺</b>. If the rival beats you in a fight, they steal the chest (or a map piece)!</li>
+      </ul>
+    </div>
+    <button id="startBtn" disabled>Loading 3D world…</button>
+    <p id="loadErr"></p>
+  </div>
+</div>
+
+<div class="hud" id="top">
+  <h1>🗺️ Treasure Rivals</h1>
+  <span id="turnLabel">—</span>
+  <div id="dice">?</div>
+  <button id="rollBtn" disabled>🎲 Roll Dice</button>
+  <span class="chip" id="roundChip">Round 1</span>
+  <span class="chip" id="weatherChip">☀️ Day</span>
+  <button class="ghost" id="focusBtn" title="Center camera on current crew">🎯<span class="lbl"> Focus</span></button>
+  <button class="ghost" id="viewBtn" title="Switch between a low sky view and a top-down view">🌄<span class="lbl"> Sky</span></button>
+  <button class="ghost" id="sideBtn" title="Show or hide the maps">📜<span class="lbl"> Maps</span></button>
+  <span class="chip" id="soundBox"><button class="ghost" id="muteBtn" title="Sound on/off">🔊</button><input type="range" id="volSlider" min="0" max="1" step="0.05" title="Volume"></span>
+  <button class="ghost" id="fullBtn" title="Full screen">⛶</button>
+  <button class="ghost" id="helpBtn" title="How to play">❓</button>
+</div>
+<div class="hud" id="goalChip"></div>
+<div class="hud" id="side"></div>
+<div class="hud" id="logWrap">
+  <div id="hint">Drag to look around · scroll or pinch to zoom · tap 🎲 (or Space) to roll · tap a glowing spot to move</div>
+  <ul id="log"></ul>
+</div>
+
+<div id="mg">
+  <h2 id="mgTitle"></h2>
+  <p id="mgDesc"></p>
+  <div id="mgStatus"></div>
+  <div id="meter"><div id="zone"><div id="crit"></div></div><div id="needle"></div></div>
+  <div id="raftBtns"><button id="leftBtn">◀</button><button id="rightBtn">▶</button></div>
+</div>
+<div id="banner"></div>
+<button id="fab" title="Roll the dice">🎲</button>
+<div class="hud" id="zoomBox"><button id="zoomIn" title="Zoom in">➕</button><button id="zoomOut" title="Zoom out">➖</button></div>
+<div id="actions"></div>
+<div class="overlay" id="bigMap"><div id="bigMapBox"><h2 id="bigMapTitle"></h2><canvas id="bigMapCanvas"></canvas><p>Tap anywhere to close</p></div></div>
+<div class="overlay" id="note"><div id="noteBox"><div id="noteIcon"></div><h2 id="noteTitle"></h2><p id="noteText"></p><button>Got it!</button></div></div>
+
+<div class="overlay" id="win">
+  <div id="winBox">
+    <h2 id="winTitle"></h2>
+    <p id="winText"></p>
+    <button id="againBtn">Play Again</button>
+  </div>
+</div>
+
+<script type="module" src="game.js?v=22"></script>
+</body>
+</html>

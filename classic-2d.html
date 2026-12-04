@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treasure Rivals</title>
+<style>
+  :root {
+    --red: #e0473c; --blue: #3b7be0; --ink: #2b1d0e; --parch: #ead7a8;
+    --bg: #14241a; --panel: #1d3325; --text: #f1ead8; --muted: #b9c4b0; --gold: #f2c14e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: radial-gradient(circle at 30% 0%, #23402d, var(--bg) 70%); color: var(--text);
+    min-height: 100vh;
+  }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; margin: 0; }
+  button {
+    font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 10px 18px; cursor: pointer;
+    background: var(--gold); color: #2b1d0e; box-shadow: 0 3px 0 #a37a1c;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #a37a1c; }
+  button:disabled { opacity: .45; cursor: default; transform: none; }
+
+  /* ---------- start screen ---------- */
+  #start { max-width: 760px; margin: 40px auto; padding: 32px; background: var(--parch); color: var(--ink);
+    border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5), inset 0 0 60px rgba(120,80,20,.35); }
+  #start h1 { font-size: 46px; text-align: center; }
+  #start .tag { text-align: center; margin: 6px 0 24px; font-style: italic; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; margin: 14px 0; }
+  .choice { flex: 1; min-width: 200px; border: 3px solid transparent; background: rgba(255,255,255,.4); border-radius: 14px;
+    padding: 14px; cursor: pointer; text-align: center; }
+  .choice.sel { border-color: #8a5a1b; background: rgba(255,255,255,.75); }
+  .choice .big { font-size: 38px; }
+  label.field { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+  label.field input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 2px solid #b08a4a; background: #fff8e6; }
+  .how { background: rgba(255,255,255,.45); border-radius: 12px; padding: 12px 18px; font-size: 14px; line-height: 1.5; }
+  .how ul { margin: 6px 0; padding-left: 20px; }
+  #startBtn { display: block; margin: 20px auto 0; font-size: 20px; padding: 12px 40px; }
+
+  /* ---------- game ---------- */
+  #game { padding: 14px; display: none; }
+  #topbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto 10px; }
+  #topbar h1 { font-size: 26px; color: var(--gold); margin-right: auto; }
+  #turnLabel { font-weight: 700; padding: 8px 14px; border-radius: 10px; background: var(--panel); }
+  #dice { width: 46px; height: 46px; border-radius: 10px; background: #fff; color: #222; font-size: 26px; font-weight: 800;
+    display: grid; place-items: center; box-shadow: 0 3px 0 #999; }
+  #layout { display: flex; gap: 14px; align-items: flex-start; max-width: 1400px; margin: 0 auto; flex-wrap: wrap; }
+  #boardWrap { flex: 1 1 640px; min-width: 320px; }
+  #board { width: 100%; height: auto; border-radius: 12px; display: block; box-shadow: 0 10px 30px rgba(0,0,0,.45); cursor: pointer; touch-action: manipulation; }
+  #hint { margin-top: 8px; color: var(--muted); font-size: 14px; }
+  #log { margin-top: 8px; background: var(--panel); border-radius: 12px; padding: 10px 14px; height: 150px; overflow-y: auto; font-size: 14px; list-style: none; }
+  #log li { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+  #log li:first-child { color: #fff; font-weight: 600; }
+  #side { flex: 0 1 300px; display: flex; flex-direction: column; gap: 12px; min-width: 280px; }
+  .card { background: var(--panel); border-radius: 14px; overflow: hidden; border: 3px solid transparent; transition: border-color .2s; }
+  .card.active { border-color: var(--gold); box-shadow: 0 0 20px rgba(242,193,78,.35); }
+  .card .head { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .card .head h3 { font-size: 18px; }
+  .card .head small { opacity: .85; }
+  .members { padding: 6px 14px; font-size: 14px; }
+  .member { display: flex; justify-content: space-between; padding: 2px 0; }
+  .member.out { opacity: .4; text-decoration: line-through; }
+  .status { padding: 0 14px 6px; font-size: 13px; color: var(--gold); min-height: 18px; }
+  .mapLabel { padding: 0 14px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .card canvas { display: block; width: calc(100% - 28px); margin: 4px 14px 14px; border-radius: 6px; }
+
+  /* ---------- modal ---------- */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 10; padding: 12px; }
+  .overlay.show { display: flex; }
+  .modalBox { background: var(--parch); color: var(--ink); border-radius: 16px; padding: 18px; max-width: 640px; width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .modalBox h2 { font-size: 26px; text-align: center; }
+  .modalBox p { margin: 6px 0 12px; text-align: center; font-size: 14px; }
+  #mg { width: 100%; height: auto; display: block; border-radius: 10px; touch-action: manipulation; }
+  #winBox { text-align: center; }
+  #winBox .chest { font-size: 90px; animation: bob 1.2s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-10px) rotate(-4deg); } }
+</style>
+</head>
+<body>
+
+<!-- ================= START SCREEN ================= -->
+<div id="start">
+  <h1>🗺️ Treasure Rivals</h1>
+  <p class="tag">Two leaders. Two crews of five. One buried treasure.</p>
+
+  <h3>Where is the treasure hidden?</h3>
+  <div class="row" id="settingRow">
+    <div class="choice sel" data-v="jungle"><div class="big">🌴🐯</div><b>The Jungle</b><br><small>Crocodile River, Thunder Peaks, tigers &amp; pythons</small></div>
+    <div class="choice" data-v="seashore"><div class="big">🏖️🦀</div><b>The Seashore</b><br><small>Lagoon channel, sea cliffs, crabs &amp; pirates</small></div>
+  </div>
+
+  <h3>Who is playing?</h3>
+  <div class="row" id="modeRow">
+    <div class="choice sel" data-v="ai"><div class="big">🧑 vs 🤖</div><b>Vs Computer</b></div>
+    <div class="choice" data-v="2p"><div class="big">🧑 vs 🧑</div><b>2 Players</b><br><small>take turns on one screen</small></div>
+  </div>
+
+  <div class="row">
+    <label class="field">🔴 Red team leader <input id="nameA" value="Captain Rhea" maxlength="18"></label>
+    <label class="field">🔵 Blue team leader <input id="nameB" value="Chief Toro" maxlength="18"></label>
+  </div>
+
+  <div class="how">
+    <b>How to play</b>
+    <ul>
+      <li>Each crew has 5 members: 👑 Leader, 🧗 Climber, 🛶 Rafter, ⚔️ Fighter and 🔭 Scout.</li>
+      <li>Your <b>treasure map</b> shows where the treasure is buried: look for the <b style="color:#b3261e">red X</b> next to the big landmark tree.</li>
+      <li>Roll the dice, then click a highlighted tile to move. Jungle trees slow you down.</li>
+      <li>Crossing the river means <b>rafting</b>, and crossing the mountains means <b>climbing</b>. Wild animals may <b>attack</b>.</li>
+      <li>If you end your move next to the rival crew, there's a <b>fight</b>. The loser is pushed back or stunned.</li>
+      <li>The first leader to stand on the X wins. If every member of your crew is knocked out, you lose.</li>
+    </ul>
+  </div>
+  <button id="startBtn">Start the Hunt ➜</button>
+</div>
+
+<!-- ================= GAME ================= -->
+<div id="game">
+  <div id="topbar">
+    <h1>🗺️ Treasure Rivals</h1>
+    <span id="turnLabel">—</span>
+    <div id="dice">?</div>
+    <button id="rollBtn" disabled>🎲 Roll Dice</button>
+  </div>
+  <div id="layout">
+    <div id="boardWrap">
+      <canvas id="board" width="840" height="560"></canvas>
+      <div id="hint">Tip: press <b>Space</b> to roll. Orange tiles start an adventure challenge.</div>
+      <ul id="log"></ul>
+    </div>
+    <div id="side"></div>
+  </div>
+</div>
+
+<!-- ================= MINI-GAME MODAL ================= -->
+<div class="overlay" id="modal">
+  <div class="modalBox">
+    <h2 id="mgTitle"></h2>
+    <p id="mgDesc"></p>
+    <canvas id="mg" width="600" height="360"></canvas>
+  </div>
+</div>
+
+<!-- ================= WIN ================= -->
+<div class="overlay" id="win">
+  <div class="modalBox" id="winBox">
+    <div class="chest">💰</div>
+    <h2 id="winTitle"></h2>
+    <p id="winText"></p>
+    <button id="againBtn">Play Again</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ======================================================================
+// Constants & helpers
+// ======================================================================
+const W = 21, H = 14, T = 40;
+const GR = 0, JG = 1, RV = 2, MT = 3, SD = 4, SEA = 5;
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rand = n => Math.floor(Math.random() * n);
+const pick = a => a[rand(a.length)];
+const inB = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const K = (x, y) => y * W + x;
+const man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+function hr(x, y, s) { // deterministic per-tile noise 0..1
+  let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041);
+  n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16;
+  return (n >>> 0) % 1000 / 1000;
+}
+
+const ROLES = [
+  { role: 'Leader', icon: '👑' }, { role: 'Climber', icon: '🧗' }, { role: 'Rafter', icon: '🛶' },
+  { role: 'Fighter', icon: '⚔️' }, { role: 'Scout', icon: '🔭' },
+];
+const CREW = [['Kofi', 'Mira', 'Dax', 'Lumi'], ['Ivo', 'Sana', 'Bram', 'Tula']];
+const ANIMALS = {
+  jungle: [
+    { name: 'Tiger', icon: '🐯', hp: 7 }, { name: 'Python', icon: '🐍', hp: 6 },
+    { name: 'Angry Gorilla', icon: '🦍', hp: 8 }, { name: 'Crocodile', icon: '🐊', hp: 7 },
+  ],
+  seashore: [
+    { name: 'Giant Crab', icon: '🦀', hp: 6 }, { name: 'Pirate Gang', icon: '🏴‍☠️', hp: 8 },
+    { name: 'Wild Boar', icon: '🐗', hp: 7 }, { name: 'Monkey Thieves', icon: '🐒', hp: 6 },
+  ],
+};
+const PLACES = {
+  jungle:   { river: 'Crocodile River', mount: 'Thunder Peaks', landmark: 'the Old Banyan Tree' },
+  seashore: { river: 'Lagoon Channel',  mount: 'Sea Cliffs',    landmark: 'the Twin Palms' },
+};
+
+let game = null;
+let setting = 'jungle', mode = 'ai';
+
+// ======================================================================
+// Map generation (mirrored so both teams face the same adventures)
+// ======================================================================
+function genMap(st) {
+  const m = Array.from({ length: H }, () => Array(W).fill(GR));
+  const C = Math.floor(W / 2);
+  const shore = st === 'seashore';
+  for (let y = 0; y < H; y++) for (let x = 0; x < C; x++) {
+    const r = Math.random();
+    if (shore) m[y][x] = y >= H - 6 ? (r < 0.15 ? JG : SD) : (r < 0.22 ? JG : GR);
+    else m[y][x] = r < 0.38 ? JG : GR;
+  }
+  // River band (cols 2-4) and mountain ridge (cols 6-8), meandering by at most 1 per row
+  let rx = 2 + rand(2), mx = 6 + rand(2);
+  for (let y = 0; y < H; y++) {
+    m[y][rx] = RV; m[y][rx + 1] = RV; m[y][mx] = MT; m[y][mx + 1] = MT;
+    if (Math.random() < 0.35) rx = Math.max(2, Math.min(3, rx + (Math.random() < 0.5 ? -1 : 1)));
+    if (Math.random() < 0.35) mx = Math.max(6, Math.min(7, mx + (Math.random() < 0.5 ? -1 : 1)));
+  }
+  for (let y = 0; y < H; y++) m[y][C] = shore && y >= H - 6 ? SD : (Math.random() < 0.3 ? JG : GR);
+  if (shore) {
+    for (let x = 0; x <= C; x++) {
+      m[H - 1][x] = SEA; m[H - 2][x] = SEA;
+      if (Math.random() < 0.45) m[H - 3][x] = SEA;
+    }
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < C; x++) m[y][W - 1 - x] = m[y][x];
+
+  const maxY = shore ? H - 5 : H - 2;
+  const ty = 1 + rand(maxY);
+  m[ty][C] = shore && ty >= H - 6 ? SD : GR;
+  const ly = ty > 1 ? ty - 1 : ty + 1;
+  m[ly][C] = JG;
+  let sy;  // camps start well away from the treasure's row so the journey is longer
+  do { sy = 1 + rand(maxY); } while (Math.abs(sy - ty) < Math.min(5, maxY - 2));
+  m[sy][0] = GR; m[sy][W - 1] = GR;
+  return { map: m, treasure: { x: C, y: ty }, landmark: { x: C, y: ly }, starts: [{ x: 0, y: sy }, { x: W - 1, y: sy }] };
+}
+
+// Distance-to-treasure field (used by the AI and to draw the route on maps)
+function buildField() {
+  const f = new Array(W * H).fill(Infinity);
+  const { x, y } = game.treasure;
+  f[K(x, y)] = 0;
+  const pq = [[0, x, y]];
+  while (pq.length) {
+    pq.sort((a, b) => a[0] - b[0]);
+    const [d, cx, cy] = pq.shift();
+    if (d > f[K(cx, cy)]) continue;
+    const ct = game.map[cy][cx];
+    const cost = ct === JG || ct === RV || ct === MT ? 2 : 1;
+    for (const [dx, dy] of DIRS) {
+      const nx = cx + dx, ny = cy + dy;
+      if (!inB(nx, ny) || game.map[ny][nx] === SEA) continue;
+      const nd = d + cost;
+      if (nd < f[K(nx, ny)]) { f[K(nx, ny)] = nd; pq.push([nd, nx, ny]); }
+    }
+  }
+  return f;
+}
+
+// ======================================================================
+// Teams
+// ======================================================================
+function makeTeam(id, leader, start, ai) {
+  return {
+    id, ai, leader,
+    name: id === 0 ? 'Red Raiders' : 'Blue Rangers',
+    color: id === 0 ? '#e0473c' : '#3b7be0',
+    x: start.x, y: start.y, startX: start.x, startY: start.y,
+    members: ROLES.map((r, i) => ({ ...r, name: i === 0 ? leader : CREW[id][i - 1], hp: 3, max: 3 })),
+    stunned: false, bonus: 0, turnStart: { x: start.x, y: start.y },
+  };
+}
+const alive = t => t.members.filter(m => m.hp > 0);
+const has = (t, role) => t.members.some(m => m.role === role && m.hp > 0);
+const other = t => game.teams[1 - t.id];
+
+function damage(team, n) {
+  for (let i = 0; i < n; i++) {
+    const a = alive(team);
+    if (!a.length) break;
+    const m = pick(a);
+    m.hp--;
+    if (m.hp === 0) log(`🤕 ${m.name} (${team.name} ${m.role}) is too hurt to continue!`);
+  }
+  updateUI();
+  if (!alive(team).length && !game.over) {
+    endGame(other(team), `${team.name} has no one left standing. ${other(team).leader}'s crew claims the treasure!`);
+  }
+}
+
+// ======================================================================
+// Log & UI
+// ======================================================================
+function log(msg) {
+  const li = document.createElement('li');
+  li.textContent = msg;
+  const ul = $('log');
+  ul.prepend(li);
+  while (ul.children.length > 50) ul.lastChild.remove();
+}
+
+function buildSide() {
+  const side = $('side');
+  side.innerHTML = '';
+  game.teams.forEach(t => {
+    const card = document.createElement('div');
+    card.className = 'card'; card.id = 'card' + t.id;
+    const who = mode === 'ai' ? (t.ai ? ' 🤖' : ' (you)') : '';
+    card.innerHTML = `
+      <div class="head" style="background:${t.color}">
+        <div><h3>${t.name}${who}</h3><small>Leader: ${escapeHtml(t.leader)}</small></div>
+        <div style="font-size:24px">${t.id === 0 ? '🔴' : '🔵'}</div>
+      </div>
+      <div class="members" id="mem${t.id}"></div>
+      <div class="status" id="st${t.id}"></div>
+      <div class="mapLabel">📜 ${t.name}' treasure map</div>
+      <canvas width="252" height="168" id="map${t.id}"></canvas>`;
+    side.appendChild(card);
+    drawParchment($('map' + t.id), t);
+  });
+}
+function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function updateUI() {
+  if (!game) return;
+  game.teams.forEach(t => {
+    $('mem' + t.id).innerHTML = t.members.map(m =>
+      `<div class="member ${m.hp <= 0 ? 'out' : ''}"><span>${m.icon} ${escapeHtml(m.name)} <small style="opacity:.6">${m.role}</small></span>` +
+      `<span>${'❤️'.repeat(Math.max(0, m.hp))}${'🖤'.repeat(m.max - Math.max(0, m.hp))}</span></div>`).join('');
+    const s = [];
+    if (t.stunned) s.push('💫 Stunned: skips next turn');
+    if (t.bonus) s.push(`⚡ +${t.bonus} move next turn`);
+    $('st' + t.id).textContent = s.join(' · ');
+    $('card' + t.id).classList.toggle('active', game.cur === t.id && !game.over);
+  });
+  const t = game.teams[game.cur];
+  $('turnLabel').textContent = `${t.id === 0 ? '🔴' : '🔵'} ${t.leader}'s turn`;
+  $('turnLabel').style.background = t.color;
+}
+
+// ======================================================================
+// Parchment treasure map
+// ======================================================================
+function drawParchment(cv, team) {
+  const g = cv.getContext('2d'), s = 12;
+  g.fillStyle = '#ead7a8'; g.fillRect(0, 0, cv.width, cv.height);
+  for (let i = 0; i < 40; i++) { // stains
+    g.fillStyle = `rgba(140,90,30,${0.03 + hr(i, 7, 9) * 0.05})`;
+    g.beginPath(); g.arc(hr(i, 1, 2) * cv.width, hr(i, 3, 4) * cv.height, 4 + hr(i, 5, 6) * 18, 0, 7); g.fill();
+  }
+  g.strokeStyle = 'rgba(90,60,20,.12)'; g.lineWidth = 1;
+  for (let x = 0; x <= W; x++) { g.beginPath(); g.moveTo(x * s, 0); g.lineTo(x * s, H * s); g.stroke(); }
+  for (let y = 0; y <= H; y++) { g.beginPath(); g.moveTo(0, y * s); g.lineTo(W * s, y * s); g.stroke(); }
+
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = game.map[y][x], px = x * s, py = y * s;
+    if (t === SEA) {
+      g.fillStyle = 'rgba(70,120,140,.35)'; g.fillRect(px, py, s, s);
+      g.strokeStyle = 'rgba(40,80,100,.6)'; g.beginPath(); g.moveTo(px + 2, py + 6); g.quadraticCurveTo(px + 5, py + 3, px + 8, py + 6); g.stroke();
+    } else if (t === RV) {
+      g.fillStyle = 'rgba(60,110,160,.45)'; g.fillRect(px, py, s, s);
+    } else if (t === MT) {
+      g.fillStyle = 'rgba(110,80,40,.25)'; g.fillRect(px, py, s, s);
+      g.strokeStyle = '#5a3b16'; g.lineWidth = 1.3;
+      g.beginPath(); g.moveTo(px + 1, py + s - 2); g.lineTo(px + s / 2, py + 2); g.lineTo(px + s - 1, py + s - 2); g.stroke();
+    } else if (t === SD) {
+      g.fillStyle = 'rgba(200,160,80,.3)'; g.fillRect(px, py, s, s);
+    } else if (t === JG && hr(x, y, 5) > 0.25) {
+      g.fillStyle = '#5b3a1e'; g.fillRect(px + 5, py + 6, 2, 5);
+      g.fillStyle = '#4b7436'; g.beginPath(); g.arc(px + 6, py + 5, 4, 0, 7); g.fill();
+    }
+  }
+  // Landmark tree
+  const L = game.landmark;
+  g.fillStyle = '#5b3a1e'; g.fillRect(L.x * s + 4, L.y * s + 4, 4, 9);
+  g.fillStyle = '#2f5a22'; g.beginPath(); g.arc(L.x * s + 6, L.y * s + 3, 7, 0, 7); g.fill();
+
+  // Dotted route from this team's camp to the X
+  g.strokeStyle = 'rgba(160,30,20,.75)'; g.lineWidth = 1.6; g.setLineDash([3, 3]);
+  g.beginPath();
+  let cx = team.startX, cy = team.startY;
+  g.moveTo(cx * s + s / 2, cy * s + s / 2);
+  for (let i = 0; i < 200 && game.field[K(cx, cy)] > 0; i++) {
+    let best = null;
+    for (const [dx, dy] of DIRS) {
+      const nx = cx + dx, ny = cy + dy;
+      if (inB(nx, ny) && (!best || game.field[K(nx, ny)] < game.field[K(best.x, best.y)])) best = { x: nx, y: ny };
+    }
+    if (!best || game.field[K(best.x, best.y)] >= game.field[K(cx, cy)]) break;
+    cx = best.x; cy = best.y;
+    g.lineTo(cx * s + s / 2, cy * s + s / 2);
+  }
+  g.stroke(); g.setLineDash([]);
+
+  // Camp
+  g.fillStyle = team.color;
+  g.beginPath(); g.moveTo(team.startX * s + 1, team.startY * s + s - 1); g.lineTo(team.startX * s + s / 2, team.startY * s + 1); g.lineTo(team.startX * s + s - 1, team.startY * s + s - 1); g.fill();
+
+  // The X
+  const X = game.treasure, xc = X.x * s + s / 2, yc = X.y * s + s / 2;
+  g.strokeStyle = '#b3261e'; g.lineWidth = 3; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(xc - 5, yc - 5); g.lineTo(xc + 5, yc + 5); g.moveTo(xc + 5, yc - 5); g.lineTo(xc - 5, yc + 5); g.stroke();
+  g.lineWidth = 1.2; g.beginPath(); g.arc(xc, yc, 9, 0, 7); g.stroke();
+
+  // Compass
+  g.fillStyle = '#5a3b16'; g.font = 'bold 10px Georgia'; g.textAlign = 'center';
+  g.fillText('N', cv.width - 12, 12);
+  g.beginPath(); g.moveTo(cv.width - 12, 14); g.lineTo(cv.width - 15, 24); g.lineTo(cv.width - 9, 24); g.fill();
+
+  // Burnt edges
+  const grd = g.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.45, cv.width / 2, cv.height / 2, cv.width * 0.62);
+  grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(90,50,10,.55)');
+  g.fillStyle = grd; g.fillRect(0, 0, cv.width, cv.height);
+}
+
+// ======================================================================
+// Board rendering
+// ======================================================================
+function drawTree(g, cx, cy, s) {
+  g.fillStyle = '#4a2f17'; g.fillRect(cx - 2 * s, cy + 2 * s, 4 * s, 10 * s);
+  g.fillStyle = '#1e4a1b'; g.beginPath(); g.arc(cx, cy, 11 * s, 0, 7); g.fill();
+  g.fillStyle = '#2c6a26'; g.beginPath(); g.arc(cx - 3 * s, cy - 3 * s, 8 * s, 0, 7); g.fill();
+  g.fillStyle = '#3f8c35'; g.beginPath(); g.arc(cx - 4 * s, cy - 5 * s, 4 * s, 0, 7); g.fill();
+}
+function drawPalm(g, cx, cy, s) {
+  g.strokeStyle = '#8a5a2b'; g.lineWidth = 3 * s; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(cx - 3 * s, cy + 15 * s); g.quadraticCurveTo(cx + 5 * s, cy + 4 * s, cx, cy - 6 * s); g.stroke();
+  g.strokeStyle = '#2e8b3a'; g.lineWidth = 2.6 * s;
+  for (let a = 0; a < 6; a++) {
+    const ang = -Math.PI / 2 + (a - 2.5) * 0.6;
+    g.beginPath(); g.moveTo(cx, cy - 6 * s);
+    g.quadraticCurveTo(cx + Math.cos(ang) * 8 * s, cy - 6 * s + Math.sin(ang) * 8 * s - 3 * s,
+                       cx + Math.cos(ang) * 13 * s, cy - 6 * s + Math.sin(ang) * 9 * s + 5 * s);
+    g.stroke();
+  }
+  g.fillStyle = '#6b4a1f'; g.beginPath(); g.arc(cx + 1.5 * s, cy - 4 * s, 1.8 * s, 0, 7); g.fill();
+}
+
+function drawTile(g, x, y) {
+  const t = game.map[y][x], px = x * T, py = y * T, jg = game.setting === 'jungle';
+  const r1 = hr(x, y, 1);
+  const grass = jg ? `hsl(${98 + r1 * 14},40%,${34 + r1 * 6}%)` : `hsl(${80 + r1 * 14},42%,${50 + r1 * 6}%)`;
+  if (t === GR) {
+    g.fillStyle = grass; g.fillRect(px, py, T, T);
+    g.strokeStyle = 'rgba(0,50,0,.3)'; g.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) {
+      const gx = px + 6 + hr(x, y, i + 2) * 28, gy = py + 10 + hr(x, y, i + 6) * 24;
+      g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx - 2, gy - 5); g.moveTo(gx, gy); g.lineTo(gx + 2, gy - 5); g.stroke();
+    }
+  } else if (t === JG) {
+    g.fillStyle = jg ? '#2a5426' : (y >= H - 6 ? '#e3cb8e' : grass); g.fillRect(px, py, T, T);
+    if (jg) drawTree(g, px + 20 + (r1 - .5) * 6, py + 16, 1); else drawPalm(g, px + 20, py + 18, 1);
+  } else if (t === SD) {
+    g.fillStyle = `hsl(44,${60 + r1 * 8}%,${74 + r1 * 4}%)`; g.fillRect(px, py, T, T);
+    g.fillStyle = 'rgba(150,110,50,.35)';
+    for (let i = 0; i < 6; i++) g.fillRect(px + hr(x, y, i + 10) * 38, py + hr(x, y, i + 20) * 38, 2, 2);
+  } else if (t === RV) {
+    g.fillStyle = '#2f7fc0'; g.fillRect(px, py, T, T);
+  } else if (t === MT) {
+    g.fillStyle = '#5e5548'; g.fillRect(px, py, T, T);
+    g.fillStyle = '#958b7c'; g.beginPath(); g.moveTo(px + 2, py + 38); g.lineTo(px + 20, py + 4); g.lineTo(px + 38, py + 38); g.fill();
+    g.fillStyle = '#756b5e'; g.beginPath(); g.moveTo(px + 20, py + 4); g.lineTo(px + 38, py + 38); g.lineTo(px + 22, py + 38); g.fill();
+    g.fillStyle = '#f4f4f4'; g.beginPath(); g.moveTo(px + 20, py + 4); g.lineTo(px + 14, py + 15); g.lineTo(px + 20, py + 12); g.lineTo(px + 26, py + 15); g.fill();
+  } else if (t === SEA) {
+    g.fillStyle = '#1d5a93'; g.fillRect(px, py, T, T);
+    if (y > 0 && game.map[y - 1][x] !== SEA) { g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(px, py, T, 3); }
+  }
+}
+
+function buildStatic() {
+  const c = document.createElement('canvas'); c.width = W * T; c.height = H * T;
+  const g = c.getContext('2d');
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawTile(g, x, y);
+  // Landmark: an extra-large tree
+  const L = game.landmark, lx = L.x * T + 20, ly = L.y * T + 16;
+  if (game.setting === 'jungle') drawTree(g, lx, ly, 1.45);
+  else { drawPalm(g, lx - 7, ly, 1.1); drawPalm(g, lx + 7, ly + 2, 1.1); }
+  g.strokeStyle = 'rgba(0,0,0,.07)'; g.lineWidth = 1;
+  for (let x = 0; x <= W; x++) { g.beginPath(); g.moveTo(x * T, 0); g.lineTo(x * T, H * T); g.stroke(); }
+  for (let y = 0; y <= H; y++) { g.beginPath(); g.moveTo(0, y * T); g.lineTo(W * T, y * T); g.stroke(); }
+  game.staticLayer = c;
+}
+
+function pathTo(reach, x, y) {
+  const path = [];
+  let k = K(x, y);
+  while (k !== undefined) { path.unshift({ x: k % W, y: Math.floor(k / W) }); k = reach.prev[k]; }
+  return path;
+}
+
+function drawFigure(g, x, y, color, crown, scale = 1) {
+  g.save(); g.translate(x, y); g.scale(scale, scale);
+  g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 4; g.lineCap = 'round';
+  g.beginPath(); g.arc(0, -28, 8, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(0, -20); g.lineTo(0, 4); g.moveTo(0, -12); g.lineTo(-11, -2); g.moveTo(0, -12); g.lineTo(11, -2);
+  g.moveTo(0, 4); g.lineTo(-8, 20); g.moveTo(0, 4); g.lineTo(8, 20); g.stroke();
+  if (crown) {
+    g.fillStyle = '#f2c14e';
+    g.beginPath(); g.moveTo(-7, -35); g.lineTo(-7, -42); g.lineTo(-3, -38); g.lineTo(0, -44); g.lineTo(3, -38); g.lineTo(7, -42); g.lineTo(7, -35); g.fill();
+  }
+  g.restore();
+}
+
+function drawToken(g, t, now, offset) {
+  const cx = t.x * T + 20 + offset, cy = t.y * T + 22;
+  const active = game.cur === t.id && !game.over;
+  if (active) {
+    g.strokeStyle = `rgba(242,193,78,${0.5 + 0.5 * Math.sin(now / 200)})`; g.lineWidth = 3;
+    g.beginPath(); g.arc(cx, cy, 19, 0, 7); g.stroke();
+  }
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(cx, cy + 14, 14, 5, 0, 0, 7); g.fill();
+  // flag
+  g.strokeStyle = '#3b2a17'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + 9, cy - 4); g.lineTo(cx + 9, cy - 26); g.stroke();
+  g.fillStyle = t.color; g.beginPath(); g.moveTo(cx + 9, cy - 26); g.lineTo(cx + 22, cy - 21); g.lineTo(cx + 9, cy - 16); g.fill();
+  g.fillStyle = t.color; g.strokeStyle = '#fff'; g.lineWidth = 2.5;
+  g.beginPath(); g.arc(cx, cy, 13, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; g.font = 'bold 14px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(t.leader.trim()[0]?.toUpperCase() || '?', cx, cy + 1);
+  // five crew dots
+  t.members.forEach((m, i) => {
+    const a = Math.PI * (0.75 + i * 0.125);
+    g.fillStyle = m.hp > 0 ? '#fff' : '#333';
+    g.beginPath(); g.arc(cx + Math.cos(a) * 17, cy + Math.sin(a) * 17, 3, 0, 7); g.fill();
+  });
+}
+
+function render(now) {
+  requestAnimationFrame(render);
+  if (!game || !game.staticLayer) return;
+  const g = $('board').getContext('2d');
+  g.drawImage(game.staticLayer, 0, 0);
+  const time = now / 1000;
+  // animated water
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = game.map[y][x];
+    if (t !== RV && t !== SEA) continue;
+    const px = x * T, py = y * T, ph = time * (t === RV ? 2.2 : 1.2) + hr(x, y, 3) * 6;
+    const ox = Math.sin(ph) * 5;
+    g.beginPath();
+    g.moveTo(px + 6 + ox, py + 14); g.quadraticCurveTo(px + 12 + ox, py + 9, px + 18 + ox, py + 14);
+    g.moveTo(px + 20 - ox, py + 30); g.quadraticCurveTo(px + 26 - ox, py + 25, px + 32 - ox, py + 30);
+    g.stroke();
+  }
+  // camps
+  g.font = '22px "Apple Color Emoji","Segoe UI Emoji",serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  game.teams.forEach(t => g.fillText('⛺', t.startX * T + 20, t.startY * T + 20));
+
+  // treasure X once spotted
+  if (game.spotted) {
+    const X = game.treasure, xc = X.x * T + 20, yc = X.y * T + 20, p = 1 + 0.08 * Math.sin(time * 5);
+    g.strokeStyle = '#c0201a'; g.lineWidth = 6; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(xc - 11 * p, yc - 11 * p); g.lineTo(xc + 11 * p, yc + 11 * p);
+    g.moveTo(xc + 11 * p, yc - 11 * p); g.lineTo(xc - 11 * p, yc + 11 * p); g.stroke();
+  }
+
+  // reachable tiles
+  if (game.reach && game.state === 'move') {
+    for (const k in game.reach.dist) {
+      const kk = +k, x = kk % W, y = Math.floor(kk / W);
+      const t = game.teams[game.cur];
+      if (x === t.x && y === t.y) continue;
+      const obst = game.map[y][x] === RV || game.map[y][x] === MT;
+      g.fillStyle = obst ? 'rgba(255,150,0,.45)' : 'rgba(255,255,255,.28)';
+      g.fillRect(x * T + 2, y * T + 2, T - 4, T - 4);
+      if (obst) { g.font = '16px "Apple Color Emoji",serif'; g.fillText(game.map[y][x] === RV ? '🛶' : '🧗', x * T + 20, y * T + 21); }
+    }
+    const h = game.hover;
+    if (h && game.reach.dist[K(h.x, h.y)] !== undefined) {
+      const path = pathTo(game.reach, h.x, h.y);
+      g.fillStyle = '#f2c14e';
+      path.forEach((p, i) => { if (i) { g.beginPath(); g.arc(p.x * T + 20, p.y * T + 20, 4, 0, 7); g.fill(); } });
+      g.strokeStyle = '#f2c14e'; g.lineWidth = 3; g.strokeRect(h.x * T + 2, h.y * T + 2, T - 4, T - 4);
+    }
+  }
+  const [a, b] = game.teams;
+  const same = a.x === b.x && a.y === b.y;
+  game.teams.forEach(t => drawToken(g, t, now, same ? (t.id ? 8 : -8) : 0));
+}
+
+// ======================================================================
+// Movement
+// ======================================================================
+function reachable(team, mp) {
+  const dist = {}, prev = {};
+  const foe = other(team);
+  dist[K(team.x, team.y)] = 0;
+  const pq = [[0, team.x, team.y]];
+  while (pq.length) {
+    pq.sort((p, q) => p[0] - q[0]);
+    const [d, x, y] = pq.shift();
+    if (d > dist[K(x, y)]) continue;
+    const t = game.map[y][x];
+    if ((t === RV || t === MT) && !(x === team.x && y === team.y)) continue; // adventures stop movement
+    for (const [dx, dy] of DIRS) {
+      const nx = x + dx, ny = y + dy;
+      if (!inB(nx, ny)) continue;
+      const nt = game.map[ny][nx];
+      if (nt === SEA || (nx === foe.x && ny === foe.y)) continue;
+      const nd = d + (nt === JG ? 2 : 1);
+      if (nd > mp) continue;
+      const k = K(nx, ny);
+      if (dist[k] === undefined || nd < dist[k]) { dist[k] = nd; prev[k] = K(x, y); pq.push([nd, nx, ny]); }
+    }
+  }
+  return { dist, prev };
+}
+
+async function walk(team, path) {
+  for (let i = 1; i < path.length; i++) {
+    team.x = path[i].x; team.y = path[i].y;
+    await sleep(140);
+  }
+}
+
+async function rollDice(team) {
+  $('rollBtn').disabled = true;
+  let n = 1;
+  for (let i = 0; i < 9; i++) { n = 1 + rand(6); $('dice').textContent = n; await sleep(55); }
+  const scout = has(team, 'Scout') ? 1 : 0;
+  const mp = n + scout + team.bonus;
+  const extras = [scout ? '+1 Scout' : '', team.bonus ? `+${team.bonus} bonus` : ''].filter(Boolean).join(', ');
+  log(`🎲 ${team.leader} rolled ${n}${extras ? ` (${extras})` : ''}: ${mp} moves.`);
+  team.bonus = 0;
+  game.reach = reachable(team, mp);
+  updateUI();
+}
+
+async function performMove(team, path) {
+  game.state = 'busy'; game.reach = null;
+  const ti = path.findIndex(p => p.x === game.treasure.x && p.y === game.treasure.y);
+  if (ti > 0) path = path.slice(0, ti + 1);
+  await walk(team, path);
+
+  const t = game.map[team.y][team.x];
+  if (t === RV || t === MT) await handleObstacle(team, path);
+  if (game.over) return;
+
+  if (team.x === game.treasure.x && team.y === game.treasure.y) {
+    endGame(team, `${team.leader} finds the X beside ${PLACES[game.setting].landmark}, digs, and pulls out a chest of gold!`);
+    return;
+  }
+  if (!game.spotted && man(team, game.treasure) <= 3) {
+    game.spotted = true;
+    log(`👀 ${team.leader} spots a red X carved near ${PLACES[game.setting].landmark}!`);
+  }
+
+  const foe = other(team);
+  const here = game.map[team.y][team.x];
+  const wild = here === JG || (game.setting === 'seashore' && here === SD);
+  if (man(team, foe) <= 1) await teamFight(team, foe);
+  else if (wild && path.length > 1 && Math.random() < 0.22) await animalFight(team);
+  if (game.over) return;
+  updateUI();
+  endTurn();
+}
+
+async function handleObstacle(team, path) {
+  const t = game.map[team.y][team.x];
+  const kind = t === RV ? 'raft' : 'climb';
+  const prevTile = path.length > 1 ? path[path.length - 2] : team.turnStart;
+  let dx = Math.sign(team.x - prevTile.x);
+  if (dx === 0) dx = Math.sign(game.treasure.x - team.x) || 1;
+  let fx = team.x;
+  while (inB(fx, team.y) && game.map[team.y][fx] === t) fx += dx;
+  const valid = inB(fx, team.y) && game.map[team.y][fx] !== SEA;
+  const place = kind === 'raft' ? PLACES[game.setting].river : PLACES[game.setting].mount;
+  log(kind === 'raft' ? `🛶 ${team.name} push a raft into the ${place}!` : `🧗 ${team.name} start climbing the ${place}!`);
+
+  const res = valid ? await challenge(team, kind) : { win: false };
+  if (res.win) {
+    for (let x = team.x + dx; ; x += dx) { team.x = x; await sleep(120); if (x === fx) break; }
+    log(kind === 'raft' ? `✅ ${team.name} made it across the ${place}!` : `✅ ${team.name} reached the far side of the ${place}!`);
+  } else {
+    log(kind === 'raft' ? `💦 ${team.name}' raft capsized! They crawl back to the bank.` : `🪨 ${team.name} slipped and tumbled back down!`);
+    team.x = prevTile.x; team.y = prevTile.y;
+    if (valid) damage(team, 1);
+  }
+}
+
+// Plays a mini-game for humans, simulates it for the computer
+async function challenge(team, kind, enemy) {
+  if (team.ai) {
+    await sleep(700);
+    const p = {
+      climb: 0.55 + (has(team, 'Climber') ? 0.2 : 0),
+      raft: 0.55 + (has(team, 'Rafter') ? 0.2 : 0),
+      fight: 0.58 + (has(team, 'Fighter') ? 0.15 : 0),
+    }[kind];
+    const win = Math.random() < p;
+    return { win, hits: kind === 'fight' ? (win ? rand(2) : 3) : 0 };
+  }
+  const P = PLACES[game.setting];
+  if (kind === 'climb') return runModal(`🧗 Climb the ${P.mount}!`,
+    `Press SPACE (or tap) when the needle is in the green zone. 5 good holds reach the top; 3 slips and you fall.` +
+    (has(team, 'Climber') ? ' Your Climber makes the zone bigger.' : ''), climbGame(team));
+  if (kind === 'raft') return runModal(`🛶 Raft the ${P.river}!`,
+    `Use ← → (or tap the left/right side) to dodge rocks and logs for 12 seconds.` +
+    (has(team, 'Rafter') ? ' Your Rafter gives you an extra life.' : ''), raftGame(team));
+  return runModal(`⚔️ ${team.leader} vs ${enemy.name}!`,
+    `Press SPACE (or tap) in the green zone to strike (yellow = critical hit). When the enemy attacks, hit SPACE in the zone to block. 3 hits and you are beaten.` +
+    (has(team, 'Fighter') ? ' Your Fighter adds +1 damage.' : ''), fightGame(team, enemy));
+}
+
+async function animalFight(team) {
+  const a = pick(ANIMALS[game.setting]);
+  log(`${a.icon} A ${a.name} ambushes ${team.name}!`);
+  const res = await challenge(team, 'fight', { name: a.name, icon: a.icon, hp: a.hp });
+  damage(team, res.hits);
+  if (game.over) return;
+  if (res.win) { team.bonus = 1; log(`💪 ${team.name} drove off the ${a.name}! +1 move next turn.`); }
+  else { team.x = team.turnStart.x; team.y = team.turnStart.y; log(`🏃 ${team.name} fled from the ${a.name} back to where they started.`); }
+}
+
+async function teamFight(mover, defender) {
+  log(`⚔️ ${mover.name} clash with ${defender.name}!`);
+  const player = mover.ai ? defender : mover;  // the human side plays
+  const opp = other(player);
+  const res = await challenge(player, 'fight', { name: `${opp.leader}'s crew`, team: opp, hp: 4 + alive(opp).length });
+  damage(player, res.hits);
+  if (game.over) return;
+  if (res.win) damage(opp, 2);
+  if (game.over) return;
+  const loser = res.win ? opp : player;
+  log(`🏆 ${(res.win ? player : opp).leader} wins the fight!`);
+  if (loser === mover) {
+    mover.x = mover.turnStart.x; mover.y = mover.turnStart.y;
+    log(`↩️ ${mover.name} are driven back to where they started.`);
+  } else {
+    defender.stunned = true;
+    log(`💫 ${defender.name} are stunned and will miss their next turn!`);
+  }
+}
+
+// ======================================================================
+// Turn flow
+// ======================================================================
+async function startTurn() {
+  if (game.over) return;
+  const team = game.teams[game.cur];
+  updateUI();
+  if (team.stunned) {
+    team.stunned = false;
+    log(`💫 ${team.name} are still dazed and skip this turn.`);
+    updateUI();
+    await sleep(900);
+    return endTurn();
+  }
+  team.turnStart = { x: team.x, y: team.y };
+  if (team.ai) { game.state = 'ai'; await sleep(600); await aiTurn(team); }
+  else { game.state = 'roll'; $('rollBtn').disabled = false; }
+}
+function endTurn() {
+  if (game.over) return;
+  game.cur = 1 - game.cur;
+  startTurn();
+}
+
+async function humanRoll() {
+  const team = game.teams[game.cur];
+  if (game.state !== 'roll' || team.ai) return;
+  game.state = 'rolling';
+  await rollDice(team);
+  if (Object.keys(game.reach.dist).length <= 1) { log(`${team.name} can't move anywhere this turn.`); game.reach = null; return endTurn(); }
+  game.state = 'move';
+}
+
+async function aiTurn(team) {
+  await rollDice(team);
+  await sleep(450);
+  let best = null, bestScore = Infinity;
+  for (const k in game.reach.dist) {
+    const kk = +k;
+    const score = game.field[kk] + Math.random() * 0.5;
+    if (score < bestScore) { bestScore = score; best = kk; }
+  }
+  const path = pathTo(game.reach, best % W, Math.floor(best / W));
+  if (path.length <= 1) { log(`${team.name} wait and watch.`); game.reach = null; return endTurn(); }
+  await performMove(team, path);
+}
+
+function boardTile(e) {
+  const r = $('board').getBoundingClientRect();
+  return { x: Math.floor((e.clientX - r.left) / r.width * W), y: Math.floor((e.clientY - r.top) / r.height * H) };
+}
+$('board').addEventListener('pointermove', e => { if (game) game.hover = boardTile(e); });
+$('board').addEventListener('pointerleave', () => { if (game) game.hover = null; });
+$('board').addEventListener('click', e => {
+  if (!game || game.state !== 'move') return;
+  const team = game.teams[game.cur];
+  const p = boardTile(e);
+  if (game.reach.dist[K(p.x, p.y)] === undefined || (p.x === team.x && p.y === team.y)) return;
+  performMove(team, pathTo(game.reach, p.x, p.y));
+});
+$('rollBtn').addEventListener('click', humanRoll);
+window.addEventListener('keydown', e => {
+  if ($('modal').classList.contains('show') || !game) return;
+  if ((e.code === 'Space' || e.code === 'KeyR') && game.state === 'roll') { e.preventDefault(); humanRoll(); }
+});
+
+// ======================================================================
+// Mini-game harness
+// ======================================================================
+function runModal(title, desc, mg) {
+  return new Promise(resolve => {
+    document.activeElement && document.activeElement.blur();
+    $('mgTitle').textContent = title; $('mgDesc').textContent = desc;
+    $('modal').classList.add('show');
+    const c = $('mg'), g = c.getContext('2d');
+    let last = performance.now(), intro = 1.4, result = null, endAt = 0;
+    mg.finish = r => { if (!result) { result = r; endAt = performance.now() + 1400; } };
+    const key = e => {
+      if (intro > 0 || result) { if (e.code === 'Space') e.preventDefault(); return; }
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); mg.input('act'); }
+      else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); mg.input('left'); }
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); mg.input('right'); }
+    };
+    const ptr = e => {
+      e.preventDefault();
+      if (intro > 0 || result) return;
+      const r = c.getBoundingClientRect();
+      mg.input('tap', (e.clientX - r.left) / r.width);
+    };
+    window.addEventListener('keydown', key); c.addEventListener('pointerdown', ptr);
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (intro > 0) intro -= dt; else if (!result) mg.update(dt);
+      mg.draw(g);
+      if (intro > 0) banner(g, intro > 0.5 ? 'Get ready…' : 'GO!', '#f2c14e');
+      if (result) banner(g, result.label || (result.win ? 'Success!' : 'Failed!'), result.win ? '#5fd068' : '#ff6b5b');
+      if (result && now > endAt) {
+        window.removeEventListener('keydown', key); c.removeEventListener('pointerdown', ptr);
+        $('modal').classList.remove('show');
+        resolve(result); return;
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  });
+}
+function banner(g, text, color) {
+  g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 140, 600, 80);
+  g.fillStyle = color; g.font = 'bold 44px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 300, 182);
+}
+function drawMeter(g, y, needle, zc, zw, label, crit) {
+  const x = 80, w = 440, h = 22;
+  g.fillStyle = '#fff'; g.font = 'bold 16px system-ui'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.fillText(label, 300, y - 8);
+  g.fillStyle = '#7a2a22'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#3ccf6a'; g.fillRect(x + (zc - zw / 2) * w, y, zw * w, h);
+  if (crit) { g.fillStyle = '#ffd84a'; g.fillRect(x + (zc - crit) * w, y, crit * 2 * w, h); }
+  g.strokeStyle = '#000'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
+  const nx = x + needle * w;
+  g.fillStyle = '#fff'; g.fillRect(nx - 2, y - 6, 4, h + 12);
+  g.beginPath(); g.moveTo(nx - 7, y - 12); g.lineTo(nx + 7, y - 12); g.lineTo(nx, y - 4); g.fill();
+}
+
+// ---------- Climbing ----------
+function climbGame(team) {
+  const zw = has(team, 'Climber') ? 0.27 : 0.19;
+  const sky = game.setting === 'jungle' ? ['#8fc9e8', '#d8eef5'] : ['#7fc4ef', '#f6e3b4'];
+  const o = {
+    need: 5, h: 0, miss: 0, maxMiss: 3, needle: 0, dir: 1, zc: 0.5, shake: 0, anim: 0,
+    newZone() { this.zc = 0.15 + Math.random() * 0.7; },
+    update(dt) {
+      const sp = 0.85 + this.h * 0.18;
+      this.needle += this.dir * sp * dt;
+      if (this.needle > 1) { this.needle = 1; this.dir = -1; }
+      if (this.needle < 0) { this.needle = 0; this.dir = 1; }
+      this.shake = Math.max(0, this.shake - dt);
+      this.anim = Math.max(0, this.anim - dt * 3);
+    },
+    input(type) {
+      if (type !== 'act' && type !== 'tap') return;
+      if (Math.abs(this.needle - this.zc) <= zw / 2) {
+        this.h++; this.anim = 1; this.newZone();
+        if (this.h >= this.need) this.finish({ win: true, label: 'Summit reached!' });
+      } else {
+        this.miss++; this.shake = 0.4;
+        if (this.miss >= this.maxMiss) this.finish({ win: false, label: 'You fell!' });
+      }
+    },
+    draw(g) {
+      const gr = g.createLinearGradient(0, 0, 0, 360); gr.addColorStop(0, sky[0]); gr.addColorStop(1, sky[1]);
+      g.fillStyle = gr; g.fillRect(0, 0, 600, 360);
+      const sx = this.shake ? Math.sin(this.shake * 60) * 6 : 0;
+      // cliff
+      g.fillStyle = '#7d7366';
+      g.beginPath(); g.moveTo(180 + sx, 360); g.lineTo(200 + sx, 40); g.lineTo(260 + sx, 20); g.lineTo(400 + sx, 30); g.lineTo(430 + sx, 360); g.fill();
+      g.fillStyle = '#655c51';
+      g.beginPath(); g.moveTo(330 + sx, 30); g.lineTo(400 + sx, 30); g.lineTo(430 + sx, 360); g.lineTo(360 + sx, 360); g.fill();
+      g.fillStyle = '#4a8f3a'; g.fillRect(195 + sx, 18, 210, 12); // grassy top
+      g.font = '26px "Apple Color Emoji",serif';
+      g.textAlign = 'center'; g.fillText('🚩', 300 + sx, 14);
+      // ledges
+      g.fillStyle = '#5a5147';
+      for (let i = 1; i <= this.need; i++) g.fillRect(270 + sx, 290 - i * 46, 60, 6);
+      // climber
+      const y = 268 - (this.h - this.anim) * 46;
+      drawFigure(g, 300 + sx, y, team.color, false, 0.9);
+      // rope
+      g.strokeStyle = '#c8a46b'; g.lineWidth = 2; g.beginPath(); g.moveTo(300 + sx, y + 18); g.lineTo(300 + sx, 300); g.stroke();
+      // HUD
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, 175, 62);
+      g.fillStyle = '#fff'; g.font = 'bold 16px system-ui'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      g.fillText(`Holds: ${this.h} / ${this.need}`, 12, 24);
+      g.fillText(`Slips: ${'✖'.repeat(this.miss)}${'·'.repeat(this.maxMiss - this.miss)}`, 12, 48);
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 300, 600, 60);
+      drawMeter(g, 326, this.needle, this.zc, zw, 'Grab the hold!');
+    },
+  };
+  o.newZone();
+  return o;
+}
+
+// ---------- Rafting ----------
+function raftGame(team) {
+  const lives = has(team, 'Rafter') ? 4 : 3;
+  const o = {
+    lane: 1, lives, maxLives: lives, time: 0, dur: 12, rocks: [], spawn: 0.5, flash: 0, scroll: 0,
+    laneX(l) { return 200 + l * 100; },
+    update(dt) {
+      this.time += dt;
+      const sp = 190 + this.time * 15;
+      this.scroll = (this.scroll + sp * dt) % 60;
+      this.spawn -= dt;
+      if (this.spawn <= 0 && this.time < this.dur - 1.3) {
+        this.spawn = Math.max(0.42, 0.9 - this.time * 0.04);
+        const lane = rand(3);
+        this.rocks.push({ lane, y: -30, kind: Math.random() < 0.3 ? 'log' : 'rock' });
+        if (Math.random() < 0.28) this.rocks.push({ lane: (lane + 1 + rand(2)) % 3, y: -30, kind: 'rock' });
+      }
+      for (const r of this.rocks) {
+        r.y += sp * dt;
+        if (!r.hit && r.lane === this.lane && r.y > 272 && r.y < 330) {
+          r.hit = true; this.lives--; this.flash = 0.4;
+          if (this.lives <= 0) { this.finish({ win: false, label: 'Capsized!' }); }
+        }
+      }
+      this.rocks = this.rocks.filter(r => r.y < 400 && !r.hit);
+      this.flash = Math.max(0, this.flash - dt);
+      if (this.time >= this.dur && this.lives > 0) this.finish({ win: true, label: 'Made it across!' });
+    },
+    input(type, x) {
+      if (type === 'tap') type = x < 0.5 ? 'left' : 'right';
+      if (type === 'left') this.lane = Math.max(0, this.lane - 1);
+      if (type === 'right') this.lane = Math.min(2, this.lane + 1);
+    },
+    draw(g) {
+      const jg = game.setting === 'jungle';
+      g.fillStyle = jg ? '#2d5a26' : '#e3cb8e'; g.fillRect(0, 0, 600, 360);
+      g.fillStyle = '#2f7fc0'; g.fillRect(140, 0, 320, 360);
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2;
+      for (let y = -60 + this.scroll; y < 360; y += 60) for (let i = 0; i < 4; i++) {
+        const x = 160 + i * 80 + (i % 2) * 20;
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 10, y - 6, x + 20, y); g.stroke();
+      }
+      // bank decoration
+      for (let y = -60 + this.scroll; y < 360; y += 60) {
+        if (jg) { drawTree(g, 60, y + 10, 1.2); drawTree(g, 540, y + 40, 1.2); }
+        else { drawPalm(g, 70, y + 10, 1); drawPalm(g, 530, y + 40, 1); }
+      }
+      for (const r of this.rocks) {
+        const x = this.laneX(r.lane);
+        if (r.kind === 'log') {
+          g.fillStyle = '#7a4d24'; g.fillRect(x - 36, r.y - 10, 72, 20);
+          g.fillStyle = '#a06a35'; g.beginPath(); g.ellipse(x + 36, r.y, 6, 10, 0, 0, 7); g.fill();
+        } else {
+          g.fillStyle = '#6e6e6e'; g.beginPath(); g.ellipse(x, r.y, 26, 20, 0, 0, 7); g.fill();
+          g.fillStyle = '#8f8f8f'; g.beginPath(); g.ellipse(x - 6, r.y - 6, 12, 8, 0, 0, 7); g.fill();
+        }
+      }
+      // raft
+      const rx = this.laneX(this.lane);
+      g.fillStyle = '#b07a3c'; for (let i = 0; i < 5; i++) g.fillRect(rx - 30 + i * 12, 280, 10, 50);
+      g.fillStyle = '#7a5225'; g.fillRect(rx - 32, 290, 64, 5); g.fillRect(rx - 32, 315, 64, 5);
+      drawFigure(g, rx, 300, team.color, true, 0.6);
+      if (this.flash) { g.fillStyle = `rgba(255,0,0,${this.flash})`; g.fillRect(0, 0, 600, 360); }
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, 600, 34);
+      g.fillStyle = '#fff'; g.font = 'bold 16px system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillText(`Raft: ${'❤️'.repeat(Math.max(0, this.lives))}${'🖤'.repeat(this.maxLives - Math.max(0, this.lives))}`, 12, 17);
+      g.textAlign = 'right'; g.fillText(`Time left: ${Math.max(0, this.dur - this.time).toFixed(1)}s`, 588, 17);
+    },
+  };
+  return o;
+}
+
+// ---------- Fighting ----------
+function fightGame(team, enemy) {
+  const fighter = has(team, 'Fighter');
+  const o = {
+    phase: 'attack', next: null, ehp: enemy.hp, emax: enemy.hp, hits: 0, maxHits: 3, needle: 0, dir: 1, zc: 0.5, zw: 0.22,
+    msg: 'Your attack!', pause: 0, blockT: 0, flashE: 0, flashP: 0, rounds: 0,
+    newZone() {
+      this.zw = this.phase === 'attack' ? 0.22 : 0.2;
+      this.zc = 0.15 + Math.random() * 0.7;
+      this.needle = Math.random() < 0.5 ? 0 : 1; this.dir = this.needle === 0 ? 1 : -1;
+    },
+    update(dt) {
+      this.flashE = Math.max(0, this.flashE - dt); this.flashP = Math.max(0, this.flashP - dt);
+      if (this.pause > 0) {
+        this.pause -= dt;
+        if (this.pause <= 0) {
+          this.phase = this.next; this.newZone();
+          this.msg = this.phase === 'attack' ? 'Your attack!' : `${enemy.name} attacks! BLOCK!`;
+          if (this.phase === 'block') this.blockT = 2.6;
+        }
+        return;
+      }
+      const sp = (this.phase === 'attack' ? 1.0 : 1.35) + this.rounds * 0.06;
+      this.needle += this.dir * sp * dt;
+      if (this.needle > 1) { this.needle = 1; this.dir = -1; }
+      if (this.needle < 0) { this.needle = 0; this.dir = 1; }
+      if (this.phase === 'block') { this.blockT -= dt; if (this.blockT <= 0) this.resolveBlock(false); }
+    },
+    input(type) {
+      if ((type !== 'act' && type !== 'tap') || this.pause > 0) return;
+      const off = Math.abs(this.needle - this.zc);
+      if (this.phase === 'attack') {
+        let dmg = 0;
+        if (off <= 0.035) { dmg = 3; this.msg = 'CRITICAL HIT!'; }
+        else if (off <= this.zw / 2) { dmg = 2; this.msg = 'Hit!'; }
+        else this.msg = 'Missed!';
+        if (dmg && fighter) { dmg++; this.msg += ' (+1 Fighter)'; }
+        this.ehp = Math.max(0, this.ehp - dmg);
+        if (dmg) this.flashE = 0.4;
+        if (this.ehp <= 0) { this.finish({ win: true, hits: this.hits, label: 'Victory!' }); return; }
+        this.next = 'block'; this.pause = 0.9;
+      } else this.resolveBlock(off <= this.zw / 2);
+    },
+    resolveBlock(ok) {
+      if (ok) this.msg = 'Blocked!';
+      else {
+        this.hits++; this.flashP = 0.4; this.msg = `${enemy.name} hits you!`;
+        if (this.hits >= this.maxHits) { this.finish({ win: false, hits: this.hits, label: 'Defeated!' }); return; }
+      }
+      this.rounds++; this.next = 'attack'; this.pause = 0.9;
+    },
+    draw(g) {
+      const jg = game.setting === 'jungle';
+      const gr = g.createLinearGradient(0, 0, 0, 360);
+      gr.addColorStop(0, jg ? '#1f3d22' : '#6db4e0'); gr.addColorStop(1, jg ? '#3d6b2e' : '#e9d29a');
+      g.fillStyle = gr; g.fillRect(0, 0, 600, 360);
+      g.fillStyle = jg ? '#2c4f23' : '#d9bf82'; g.fillRect(0, 230, 600, 70);
+      // your crew
+      const ps = this.flashP ? Math.sin(this.flashP * 60) * 5 : 0;
+      team.members.forEach((m, i) => drawFigure(g, 50 + i * 42 + ps, 220 - (i % 2) * 14, m.hp > 0 ? team.color : '#555', m.role === 'Leader', 0.95));
+      // enemy
+      const es = this.flashE ? Math.sin(this.flashE * 60) * 6 : 0;
+      if (enemy.team) enemy.team.members.forEach((m, i) => drawFigure(g, 380 + i * 42 + es, 220 - (i % 2) * 14, m.hp > 0 ? enemy.team.color : '#555', m.role === 'Leader', 0.95));
+      else { g.font = '96px "Apple Color Emoji","Segoe UI Emoji",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(enemy.icon, 460 + es, 180); }
+      if (this.flashE) { g.fillStyle = `rgba(255,255,255,${this.flashE})`; g.fillRect(340, 60, 260, 180); }
+      if (this.flashP) { g.fillStyle = `rgba(255,0,0,${this.flashP * 0.6})`; g.fillRect(0, 60, 260, 180); }
+      // HUD
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, 600, 46);
+      g.font = 'bold 15px system-ui'; g.textBaseline = 'middle';
+      g.fillStyle = '#fff'; g.textAlign = 'left';
+      g.fillText(`${team.leader}  ${'🛡️'.repeat(this.maxHits - this.hits)}${'💥'.repeat(this.hits)}`, 12, 23);
+      g.textAlign = 'right'; g.fillText(enemy.name, 588, 14);
+      g.fillStyle = '#511'; g.fillRect(400, 26, 188, 12);
+      g.fillStyle = '#e74c3c'; g.fillRect(400, 26, 188 * this.ehp / this.emax, 12);
+      // message
+      g.fillStyle = '#fff'; g.font = 'bold 22px Georgia'; g.textAlign = 'center';
+      g.fillText(this.msg, 300, 80);
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 296, 600, 64);
+      if (this.pause <= 0) drawMeter(g, 326, this.needle, this.zc, this.zw,
+        this.phase === 'attack' ? 'STRIKE! Press SPACE in the zone' : `BLOCK! (${Math.max(0, this.blockT).toFixed(1)}s)`,
+        this.phase === 'attack' ? 0.035 : 0);
+    },
+  };
+  o.newZone();
+  return o;
+}
+
+// ======================================================================
+// Start / end
+// ======================================================================
+function endGame(winner, text) {
+  if (game.over) return;
+  game.over = true; game.state = 'over'; game.spotted = true;
+  $('rollBtn').disabled = true;
+  updateUI();
+  log(`🏆 ${winner.name} win!`);
+  $('winTitle').textContent = `${winner.leader} and the ${winner.name} win!`;
+  $('winTitle').style.color = winner.color;
+  $('winText').textContent = text;
+  setTimeout(() => $('win').classList.add('show'), 700);
+}
+
+function startGame() {
+  const nameA = $('nameA').value.trim() || 'Captain Rhea';
+  const nameB = $('nameB').value.trim() || 'Chief Toro';
+  const gen = genMap(setting);
+  game = {
+    setting, map: gen.map, treasure: gen.treasure, landmark: gen.landmark,
+    cur: rand(2), state: 'idle', reach: null, hover: null, spotted: false, over: false,
+  };
+  game.teams = [makeTeam(0, nameA, gen.starts[0], false), makeTeam(1, nameB, gen.starts[1], mode === 'ai')];
+  game.field = buildField();
+  buildStatic();
+  $('start').style.display = 'none';
+  $('game').style.display = 'block';
+  $('log').innerHTML = '';
+  buildSide();
+  log(`🗺️ The hunt begins in the ${setting === 'jungle' ? 'jungle' : 'seashore'}! The X is buried beside ${PLACES[setting].landmark}.`);
+  log(`${game.teams[game.cur].leader} goes first.`);
+  startTurn();
+}
+
+document.querySelectorAll('#settingRow .choice').forEach(el => el.onclick = () => {
+  document.querySelectorAll('#settingRow .choice').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel'); setting = el.dataset.v;
+});
+document.querySelectorAll('#modeRow .choice').forEach(el => el.onclick = () => {
+  document.querySelectorAll('#modeRow .choice').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel'); mode = el.dataset.v;
+});
+$('startBtn').onclick = startGame;
+$('againBtn').onclick = () => {
+  $('win').classList.remove('show');
+  $('game').style.display = 'none';
+  $('start').style.display = 'block';
+  game = null;
+};
+requestAnimationFrame(render);
+</script>
+</body>
+</html>

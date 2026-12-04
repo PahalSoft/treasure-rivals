@@ -1,0 +1,40 @@
+# 🗺️ Treasure Rivals
+
+A 3D two-team treasure race for the browser. Two leaders, two crews of five, one buried treasure, set in the jungle or at the seashore.
+
+## How to play
+
+- Each crew has 5 members: 👑 Leader, 🧗 Climber, 🛶 Rafter, ⚔️ Fighter and 🔭 Scout.
+- Your treasure map is torn. Visit 2 glowing 💎 shrines to collect the missing pieces. With all 3 pieces the red X appears.
+- Tap 🎲 to roll, then tap a glowing square (tap again to march).
+- Adventures: raft the river, climb the cliffs, cross wobbly rope bridges and fight bandits, using tap/swipe mini-games.
+- Watch out for 🐅 tigers, 🐊 crocodiles, quicksand, storms, night, tides and the rival's hidden traps.
+- Open 📦 crates for gear: rope, medkit, machete, logs, torch, compass and traps.
+- Dig up the chest and carry it home to your camp ⛺. If the rival beats you in a fight, they steal it.
+
+Modes: vs computer (Easy / Normal / Hard) or 2 players on one screen. Works with touch (drag, pinch, tap, swipe), mouse and keyboard.
+
+## Run it locally
+
+The game loads 3D models, so open it through a local web server rather than as a file:
+
+```bash
+python3 -m http.server 8765
+```
+
+Then open http://localhost:8765 in your browser.
+
+## Project layout
+
+- `index.html`: page, HUD and styles
+- `game.js`: the whole game (three.js scene, map generation, crews, animals, mini-games, AI, sound)
+- `assets/`: soldier and animal models, water texture
+- `vendor/`: three.js r160 and the add-ons it uses
+- `classic-2d.html`: the earlier 2D version
+- `screenshots/`: screenshots and icon images
+
+## Credits
+
+- 3D engine: [three.js](https://threejs.org) r160 (MIT).
+- Soldier model: three.js examples.
+- Animals (CC0): see [assets/animals/CREDITS.txt](assets/animals/CREDITS.txt).
