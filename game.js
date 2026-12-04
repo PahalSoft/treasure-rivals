@@ -248,7 +248,7 @@ function genMap(st) {
   const shrines = [sh1, sh2].filter(Boolean);
   shrines.forEach(p => { m[p.y][p.x] = GR; });
   const crates = [], quicksand = [];
-  for (let i = 0; i < 3; i++) { const p = place([1, 2, 3, 4, 5, 6, 7, 8, 9]); if (p) crates.push(p); }
+  for (let i = 0; i < isleRule('crates', 3); i++) { const p = place([1, 2, 3, 4, 5, 6, 7, 8, 9]); if (p) crates.push(p); }
   for (let i = 0; i < 2; i++) { const p = place([1, 4, 5, 8, 9], y => m[y] && true); if (p && m[p.y][p.x] !== JG) quicksand.push(p); }
   const bridges = new Set();
   for (const r of brRows) for (let x = 0; x < C; x++) if (m[r][x] === RV) { bridges.add(K(x, r)); bridges.add(K(W - 1 - x, r)); }
@@ -1005,8 +1005,9 @@ function applyWeather(w) {
   hemi.intensity = night ? 0.3 : wet ? 0.45 : 0.6;
   renderer.toneMappingExposure = night ? 1.05 : 0.7;
   scene.fog.color.set(night ? 0x0a1220 : wet ? 0x7d8c92 : (world ? world.fogColor : 0xb4c8c4));
-  scene.fog.near = night ? 18 : wet ? 25 : 55;
-  scene.fog.far = night ? 85 : wet ? 100 : 160;
+  const fogK = isleRule('fog', 1);
+  scene.fog.near = (night ? 18 : wet ? 25 : 55) * fogK * fogK;
+  scene.fog.far = (night ? 85 : wet ? 100 : 160) * fogK;
   rain.visible = wet;
   if (game) game.teams.forEach(t => { if (t.torchLight) t.torchLight.intensity = night ? 7 : 0; });
   skyWeather(w);
@@ -1237,7 +1238,8 @@ const LEVELS = {
   hard: { sim: 0.12, noise: 0.05, trap: 1, foeHp: 1, animalRange: 1 },
 };
 let difficulty = localStorage.getItem('tr_diff') || 'normal';
-const LV = () => mode === 'ai' ? LEVELS[difficulty] : LEVELS.normal;
+const curDiff = () => (CAMP.isle ? CAMP.isle.diff : difficulty);
+const LV = () => mode === 'ai' ? LEVELS[curDiff()] : LEVELS.normal;
 const hpAdj = team => team.ai ? 0 : LV().foeHp;
 
 // ======================================================================
@@ -1339,7 +1341,7 @@ function createCrew(team) {
   team.members.forEach((m, i) => {
     m.h = makeHuman(tint, i === 0 ? 0.9 : 0.8 + rng() * 0.06, team.color);
     if (i === 0) {
-      addFlag(m.h, team.color);
+      addFlag(m.h, team.id === 0 && !team.ai && goldFlag() ? 0xf2c14e : team.color);
       team.torchLight = new THREE.PointLight(0xffa040, 0, 8, 2);
       team.torchLight.position.set(0.3, 1.8, 0.3); m.h.wrap.add(team.torchLight);
     }
@@ -1539,14 +1541,14 @@ function spawnAnimals() {
   world.animals.forEach(a => world.group.remove(a.h.wrap)); world.eagles.forEach(e => world.group.remove(e.h.wrap));
   world.animals = []; world.eagles = [];
   const far = (x, y, n) => world.starts.every(s => man(s, { x, y }) >= n) && world.animals.every(a => man(a, { x, y }) >= 3);
-  const nT = world.setting === 'jungle' ? 3 : 2;
+  const nT = isleRule('tigers', world.setting === 'jungle' ? 3 : 2);
   for (let i = 0; i < nT; i++) {
     const probe = { zone: 'land' };
     const p = findTile((x, y) => animalCan(probe, x, y) && far(x, y, 5) && man({ x, y }, world.treasure) > 1 &&
       !world.shrineObjs.some(s => s.x === x && s.y === y), range(3, W - 4));
     if (p) addAnimal('tiger', p, 'land');
   }
-  for (const side of [0, 1]) {
+  for (let n = 0; n < isleRule('crocs', 1); n++) for (const side of [0, 1]) {
     const probe = { zone: 'river' };
     const p = findTile((x, y) => animalCan(probe, x, y) && far(x, y, 4), side ? range(W - 5, W - 3) : range(2, 4));
     if (p) addAnimal('croc', p, 'river');
@@ -2842,7 +2844,7 @@ async function performMove(team, path) {
     const here = world.map[team.y][team.x];
     const wild = here === JG || (world.setting === 'seashore' && here === SD);
     if (man(team, foe) <= 1) await teamFight(team, foe);
-    else if (wild && path.length > 1 && Math.random() < 0.18) await ambush(team);
+    else if (wild && path.length > 1 && Math.random() < isleRule('ambush', 0.18)) await ambush(team);
   }
   if (game.over) return;
   if (!team.ai && !TUT.done && TUT.move) await tutorial('goal');
@@ -3151,8 +3153,15 @@ async function endTurn() {
 async function newRound() {
   game.state = 'world'; renderActions();
   game.round++; world.fields = {};
-  $('roundChip').textContent = `Round ${game.round}`;
-  const w = WEATHER[Math.floor((game.round - 1) / 3) % WEATHER.length]; // each weather lasts 3 rounds
+  $('roundChip').textContent = roundText();
+  const lim = isleRule('limit', 0);
+  if (lim && game.round > lim) {
+    const h = game.teams.find(t => !t.ai), r = other(h);
+    endGame(r, `Round ${lim} is over and the volcano is waking! ${h.leader}'s crew must flee the island without the treasure.`);
+    return;
+  }
+  if (lim && game.round >= lim - 2) { banner(`⏳ ${lim - game.round + 1} round${lim - game.round ? 's' : ''} left!`, 'bad'); await sleep(1300); banner(null); }
+  const w = curWeather(); // each weather lasts a few rounds
   if (w !== game.weather) {
     applyWeather(w);
     const msg = { day: ['☀️ The sun rises.', '☀️ Morning'], rain: ['🌧️ A tropical storm rolls in: wet rock and a wild river!', '🌧️ Storm!'], night: ['🌙 Night falls. Tigers hunt in the dark…', '🌙 Nightfall'] }[w];
@@ -3178,7 +3187,7 @@ function aiGoal(team) {
   const foe = other(team);
   if (game.carrier === team) return { x: team.startX, y: team.startY };
   if (game.carrier === foe) return { x: foe.x, y: foe.y };
-  if (team.ai && mode === 'ai' && difficulty === 'hard' && foe.pieces.size > team.pieces.size && man(team, foe) <= 6) return { x: foe.x, y: foe.y };
+  if (team.ai && mode === 'ai' && curDiff() === 'hard' && foe.pieces.size > team.pieces.size && man(team, foe) <= 6) return { x: foe.x, y: foe.y };
   if (team.pieces.size < 3) {
     let best = null, bd = Infinity;
     for (const s of world.shrineObjs) {
@@ -3218,6 +3227,101 @@ async function aiTurn(team) {
 }
 
 // ======================================================================
+// Adventure campaign: 10 islands, each with its own rule, rival and 3 stars
+// ======================================================================
+const ISLANDS = [
+  { id: 1, name: 'Parrot Cove', icon: '🦜', setting: 'jungle', diff: 'easy', rival: 'Chief Toro', par: 13, x: 10, y: 74,
+    rule: 'A gentle first hunt: no special dangers.', story: 'Your voyage begins! Old Captain Ember hid a piece of the legendary Sunken Crown on each of ten islands. Chief Toro wants them too. Beat him to the first chest!' },
+  { id: 2, name: 'Turtle Beach', icon: '🐢', setting: 'seashore', diff: 'easy', rival: 'Chief Toro', par: 13, x: 24, y: 56,
+    rule: 'The tide floods the low sand every few rounds.', story: 'Sea turtles guard this sunny beach. Watch the tide: low sand vanishes under the waves when it rolls in.' },
+  { id: 3, name: 'Misty Hollow', icon: '🌫️', setting: 'jungle', diff: 'normal', rival: 'Mad Marlo', par: 13, x: 20, y: 30, fog: 0.4,
+    rule: 'Thick mist: you can only see nearby. Use the maps and the drone!', story: 'A strange mist hangs over this valley. Mad Marlo, a sneaky treasure thief, is already searching. Fly your 🚁 drone to scout through the fog.' },
+  { id: 4, name: 'Tiger Ridge', icon: '🐅', setting: 'jungle', diff: 'normal', rival: 'Mad Marlo', par: 13, x: 38, y: 16, tigers: 5,
+    rule: 'Five tigers roam the ridge.', story: 'The locals call it Tiger Ridge for a reason. Keep your Fighter healthy and stay away from the big cats.' },
+  { id: 5, name: 'Storm Bay', icon: '⛈️', setting: 'seashore', diff: 'normal', rival: 'Captain Sable', par: 13, x: 52, y: 34, weather: ['rain', 'rain', 'day'],
+    rule: 'Endless storms: slippery cliffs, wild rivers and shaky bridges.', story: 'Captain Sable, the pirate queen, sails into Storm Bay. Lightning cracks above the waves. Hold on tight on those bridges!' },
+  { id: 6, name: "Smugglers' Reef", icon: '🏴‍☠️', setting: 'seashore', diff: 'normal', rival: 'Captain Sable', par: 12, x: 48, y: 62, ambush: 0.4, crates: 5,
+    rule: 'Smugglers ambush often, but there are extra supply crates.', story: "Smugglers hide their loot all over the reef. More crates to open, but they don't like visitors…" },
+  { id: 7, name: 'Moonlight Isle', icon: '🌙', setting: 'jungle', diff: 'normal', rival: 'The Shadow', par: 13, x: 66, y: 76, weather: ['night'], start: { torch: 1 },
+    rule: 'Eternal night: tigers hunt further in the dark. You start with a 🔥 torch.', story: 'The sun never rises on Moonlight Isle. A mysterious rival called The Shadow moves silently through the trees.' },
+  { id: 8, name: 'Croc Delta', icon: '🐊', setting: 'jungle', diff: 'hard', rival: 'The Shadow', par: 12, x: 72, y: 48, crocs: 3,
+    rule: 'Crocodiles crowd every river bank.', story: 'The rivers here split into a hundred channels, and every one is full of hungry crocodiles. Raft carefully!' },
+  { id: 9, name: 'Fever Marsh', icon: '🦟', setting: 'seashore', diff: 'hard', rival: 'Baron Grimm', par: 12, x: 80, y: 22, hp: 2, start: { medkit: 2 },
+    rule: 'Swamp fever: your crew starts with 2 hearts each. You carry 2 🩹 medkits.', story: 'The marsh air makes everyone weak. Baron Grimm, the richest treasure hunter alive, thinks this is his chance to win.' },
+  { id: 10, name: 'Skull Island', icon: '💀', setting: 'jungle', diff: 'hard', rival: 'Baron Grimm', par: 11, x: 90, y: 58, fog: 0.6, tigers: 4, weather: ['night', 'rain', 'day'], wEvery: 2, limit: 16,
+    rule: 'The final island: fog, storms, night, 4 tigers, and the chest must be home by round 16!', story: 'The last piece of the Sunken Crown lies on Skull Island. Everything you have learned comes down to this. Bring it home before the volcano wakes at round 16!' },
+];
+const REWARDS = [
+  { stars: 3, icon: '🪢', name: 'Rope', desc: 'start every game with a rope', apply: t => { t.items.rope = (t.items.rope || 0) + 1; } },
+  { stars: 6, icon: '🩹', name: 'Medkit', desc: 'start every game with a medkit', apply: t => { t.items.medkit = (t.items.medkit || 0) + 1; } },
+  { stars: 10, icon: '🚩', name: 'Golden flag', desc: 'your leader carries a golden flag', apply: () => {} },
+  { stars: 14, icon: '🧭', name: 'Compass', desc: 'start every game with a compass', apply: t => { t.items.compass = (t.items.compass || 0) + 1; } },
+  { stars: 18, icon: '🔪', name: 'Machete', desc: 'start every game with a machete', apply: t => { t.items.machete = (t.items.machete || 0) + 1; } },
+  { stars: 24, icon: '❤️', name: 'Brave leader', desc: 'your leader gets a 4th heart', apply: t => { t.members[0].hp = t.members[0].max = t.members[0].max + 1; } },
+];
+const CAMP = {
+  save: JSON.parse(localStorage.getItem('tr_camp') || '{}'),
+  isle: null, // the island being played, or null in a quick game
+  stars(id) { return (this.save[id] || 0); },
+  total() { return ISLANDS.reduce((s, i) => s + this.stars(i.id), 0); },
+  open(i) { return i.id === 1 || this.stars(i.id - 1) > 0; },
+  record(id, n) { if (n > this.stars(id)) { this.save[id] = n; localStorage.setItem('tr_camp', JSON.stringify(this.save)); } },
+  rewards() { const t = this.total(); return REWARDS.filter(r => t >= r.stars); },
+};
+const isleRule = (k, d) => (CAMP.isle && CAMP.isle[k] !== undefined ? CAMP.isle[k] : d);
+const goldFlag = () => mode === 'ai' && CAMP.total() >= 10;
+function starGoals(i) {
+  return [`Win the race${i.limit ? ` before round ${i.limit} ends` : ''}`, `Win by round ${i.par}`, 'Win with no crew member knocked out'];
+}
+function campStars(team) {
+  const i = CAMP.isle;
+  return 1 + (game.round <= i.par ? 1 : 0) + (team.members.every(m => m.hp > 0) ? 1 : 0);
+}
+const starStr = n => '⭐'.repeat(n) + '☆'.repeat(3 - n);
+
+function drawCampaign() {
+  const sea = $('campSea');
+  sea.querySelectorAll('.isle').forEach(e => e.remove());
+  // dotted voyage route
+  const pts = ISLANDS.map(i => `${i.x},${i.y}`).join(' ');
+  $('campRoute').setAttribute('points', pts);
+  ISLANDS.forEach(i => {
+    const el = document.createElement('button');
+    const open = CAMP.open(i), s = CAMP.stars(i.id);
+    el.className = 'isle' + (open ? '' : ' locked') + (s ? ' done' : '');
+    el.style.left = i.x + '%'; el.style.top = i.y + '%';
+    el.innerHTML = `<span class="ic">${open ? i.icon : '🔒'}</span><span class="nm">${i.id}. ${i.name}</span><span class="st">${open ? starStr(s) : ''}</span>`;
+    el.onclick = () => { if (open) return showIsle(i); const tg = document.querySelector('.campTag'); tg.textContent = `🔒 Win island ${i.id - 1} first to sail to ${i.name}.`; tg.style.color = '#9b2c12'; };
+    sea.appendChild(el);
+  });
+  const tot = CAMP.total();
+  $('campStars').textContent = `⭐ ${tot} / ${ISLANDS.length * 3}`;
+  $('campRewards').innerHTML = REWARDS.map(r => `<span class="rw ${tot >= r.stars ? 'got' : ''}" title="${r.desc}">${r.icon} <b>${r.name}</b><small>${tot >= r.stars ? r.desc : `${r.stars} ⭐ to unlock`}</small></span>`).join('');
+}
+function showIsle(i) {
+  $('isleIcon').textContent = i.icon;
+  $('isleName').textContent = `Island ${i.id}: ${i.name}`;
+  $('isleMeta').textContent = `${i.setting === 'jungle' ? '🌴 Jungle' : '🏝️ Seashore'} · Rival: ${i.rival} · ${{ easy: '🙂 Easy', normal: '😎 Normal', hard: '😈 Hard' }[i.diff]}`;
+  $('isleStory').textContent = i.story;
+  $('isleRule').textContent = '⚠️ ' + i.rule;
+  const s = CAMP.stars(i.id);
+  $('isleGoals').innerHTML = starGoals(i).map((g, k) => `<li class="${s > k ? 'got' : ''}">${s > k ? '⭐' : '☆'} ${g}</li>`).join('');
+  $('isleCard').classList.add('show');
+  $('sailBtn').onclick = () => { $('isleCard').classList.remove('show'); playIsland(i); };
+}
+function playIsland(i) {
+  CAMP.isle = i;
+  mode = 'ai'; setting = i.setting;
+  $('campaign').classList.remove('show');
+  startGame();
+}
+function openCampaign() {
+  const tg = document.querySelector('.campTag'); tg.textContent = 'Captain Ember hid a piece of the Sunken Crown on each island. Win an island to sail on to the next.'; tg.style.color = '';
+  drawCampaign();
+  $('campaign').classList.add('show');
+}
+
+// ======================================================================
 // Start / end
 // ======================================================================
 async function endGame(winner, text) {
@@ -3250,11 +3354,26 @@ async function endGame(winner, text) {
   $('winTitle').textContent = `🏆 ${winner.leader} and the ${winner.name} win!`;
   $('winTitle').style.color = winner.css;
   $('winText').textContent = text;
+  const I = CAMP.isle, last = I && I.id === ISLANDS.length;
+  $('winStars').innerHTML = ''; $('winReward').textContent = '';
+  $('nextBtn').style.display = 'none'; $('mapBtn').style.display = I ? '' : 'none';
+  $('againBtn').textContent = I ? '🔁 Retry island' : 'Play Again';
+  if (I) {
+    if (!winner.ai) {
+      const before = CAMP.total(), n = campStars(winner);
+      CAMP.record(I.id, n);
+      const got = REWARDS.filter(r => r.stars > before && r.stars <= CAMP.total());
+      $('winStars').innerHTML = starGoals(I).map((g, k) => `<div class="${k < n ? 'got' : ''}">${k < n ? '⭐' : '☆'} ${g}</div>`).join('');
+      if (got.length) $('winReward').textContent = `🎁 New reward${got.length > 1 ? 's' : ''}: ${got.map(r => `${r.icon} ${r.name} (${r.desc})`).join(', ')}!`;
+      if (last) $('winText').textContent = `${text} You found the last piece of the Sunken Crown! 👑 Captain Ember's treasure is complete. Try for all 30 stars!`;
+      else { $('nextBtn').style.display = ''; $('nextBtn').textContent = `⛵ Next: ${ISLANDS[I.id].icon} ${ISLANDS[I.id].name}`; }
+    } else $('winStars').innerHTML = `<div>${I.rival} wins this island for now. Try a new plan and sail again!</div>`;
+  }
   setTimeout(() => $('win').classList.add('show'), 3200);
 }
 
 function startGame() {
-  const nameA = $('nameA').value.trim() || 'Captain Rhea', nameB = $('nameB').value.trim() || 'Chief Toro';
+  const nameA = $('nameA').value.trim() || 'Captain Rhea', nameB = CAMP.isle ? CAMP.isle.rival : ($('nameB').value.trim() || 'Chief Toro');
   tickers.clear();
   const gen = genMap(setting);
   buildWorld(gen, setting);
@@ -3262,11 +3381,18 @@ function startGame() {
   game.first = game.cur;
   game.teams = [makeTeam(0, nameA, gen.starts[0], false), makeTeam(1, nameB, gen.starts[1], mode === 'ai')];
   game.groups = [...game.teams];
+  if (mode === 'ai') {
+    const me = game.teams[0], hp = isleRule('hp', 0);
+    if (hp) me.members.forEach(m => { m.hp = m.max = hp; });
+    Object.entries(isleRule('start', {})).forEach(([k, n]) => { me.items[k] = (me.items[k] || 0) + n; });
+    CAMP.rewards().forEach(r => r.apply(me));
+  }
   game.teams.forEach(t => { buildCamp(world.group, t); createCrew(t); });
   SFX.init();
-  applyWeather('day');
-  SFX.ambience(setting, 'day');
-  $('roundChip').textContent = 'Round 1';
+  const w0 = curWeather();
+  applyWeather(w0);
+  SFX.ambience(setting, w0);
+  $('roundChip').textContent = roundText();
   $('start').style.display = 'none';
   document.body.classList.add('playing');
   $('log').innerHTML = '';
@@ -3278,8 +3404,15 @@ function startGame() {
   log(`🗺️ The hunt begins at the ${setting}! Your map is torn: find 2 more pieces at the glowing shrines 💎, dig at the X, then carry the chest home to camp ⛺.`);
   log(`🐅 Tigers prowl and 🐊 crocodiles lurk in the water. Open 📦 crates for useful gear.`);
   log(`${st.leader} goes first.`);
-  startTurn();
+  const I = CAMP.isle;
+  if (I) {
+    log(`${I.icon} Island ${I.id}: ${I.name}. ${I.rule}`);
+    game.state = 'intro';
+    showNote(I.icon, `Island ${I.id}: ${I.name}`, `${I.story}\n\n⚠️ ${I.rule}\n\n⭐ Stars: ${starGoals(I).join(' · ')}`).then(() => game && !game.over && startTurn());
+  } else startTurn();
 }
+const curWeather = () => { const ws = isleRule('weather', WEATHER), ev = isleRule('wEvery', 3); return ws[Math.floor((game.round - 1) / ev) % ws.length]; };
+const roundText = () => { const lim = isleRule('limit', 0), I = CAMP.isle; return `${I ? I.icon + ' ' : ''}Round ${game.round}${lim ? ' / ' + lim : ''}`; };
 
 document.querySelectorAll('#settingRow .choice').forEach(el => el.onclick = () => {
   document.querySelectorAll('#settingRow .choice').forEach(c => c.classList.remove('sel'));
@@ -3290,7 +3423,12 @@ document.querySelectorAll('#modeRow .choice').forEach(el => el.onclick = () => {
   document.querySelectorAll('#modeRow .choice').forEach(c => c.classList.remove('sel'));
   el.classList.add('sel'); mode = el.dataset.v;
 });
-$('startBtn').onclick = startGame;
+$('startBtn').onclick = () => {
+  CAMP.isle = null;
+  setting = document.querySelector('#settingRow .choice.sel').dataset.v;
+  mode = document.querySelector('#modeRow .choice.sel').dataset.v;
+  startGame();
+};
 $('rollBtn').onclick = humanRoll;
 $('fab').onclick = humanRoll;
 $('focusBtn').onclick = () => {
@@ -3377,16 +3515,21 @@ document.querySelectorAll('#diffRow .choice').forEach(el => el.onclick = () => {
 document.querySelectorAll('#modeRow .choice').forEach(el => el.addEventListener('click', syncDiff));
 syncDiff();
 if (innerWidth < 1000) $('side').classList.add('hidden');
-$('againBtn').onclick = () => {
+function backToMenu(rebuild = true) {
   $('win').classList.remove('show');
   document.body.classList.remove('playing');
   tickers.clear();
   game = null;
   cam.mode = 'free'; controls.enabled = true; cam.view = 'orbit'; syncViewUI(); camera.fov = 42; camera.updateProjectionMatrix();
-  buildWorld(genMap(setting), setting);
-  applyWeather('day');
+  if (rebuild) { buildWorld(genMap(setting), setting); applyWeather('day'); }
   $('start').style.display = 'flex';
-};
+}
+$('againBtn').onclick = () => { const I = CAMP.isle; backToMenu(!I); if (I) playIsland(I); };
+$('nextBtn').onclick = () => { const I = CAMP.isle; backToMenu(false); playIsland(ISLANDS[I.id]); };
+$('mapBtn').onclick = () => { CAMP.isle = null; backToMenu(); openCampaign(); };
+$('campBtn').onclick = openCampaign;
+$('campBack').onclick = () => $('campaign').classList.remove('show');
+$('isleBack').onclick = () => $('isleCard').classList.remove('show');
 
 // ======================================================================
 // Main loop
@@ -3430,10 +3573,10 @@ frame();
     if (k === 'soldier') soldier = g; else prepAnimal(k, g);
   }))).then(() => {
     if (!game) spawnAnimals();
-    $('startBtn').disabled = false; $('startBtn').textContent = 'Start the Hunt ➜';
+    $('startBtn').disabled = false; $('startBtn').textContent = 'Start the Hunt ➜'; $('campBtn').disabled = false;
   }).catch(err => {
     console.error(err);
     $('loadErr').textContent = 'Could not load the 3D models in assets/. Open the game through a local web server, not as a file.';
   });
 }
-window.__TR = { get game() { return game; }, get world() { return world; }, camera, controls, startGame, humanRoll, setView, fpv, drone, performMove, pathTo, reachable, ambush, MG, tickers, animalsAct, animalAttack, useItem, newRound, applyWeather, setTide, ANIMALS, cam, cinematic, endCinematic, V3, startTurn, SFX, floatAt, sparkles, slowmo, skyWeather, TUT, LEVELS, get difficulty() { return difficulty; }, bestTile, goalText };
+window.__TR = { get game() { return game; }, get world() { return world; }, camera, controls, startGame, humanRoll, setView, fpv, drone, performMove, pathTo, reachable, ambush, MG, tickers, animalsAct, animalAttack, useItem, newRound, applyWeather, setTide, ANIMALS, cam, cinematic, endCinematic, V3, startTurn, SFX, floatAt, sparkles, slowmo, skyWeather, TUT, LEVELS, get difficulty() { return difficulty; }, CAMP, ISLANDS, playIsland, openCampaign, endGame, bestTile, goalText };

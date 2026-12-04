@@ -14,6 +14,8 @@ A 3D two-team treasure race for the browser. Two leaders, two crews of five, one
 - Open 📦 crates for gear: rope, medkit, machete, logs, torch, compass and traps.
 - Dig up the chest and carry it home to your camp ⛺. If the rival beats you in a fight, they steal it.
 
+**Adventure Campaign:** sail to 10 islands (fog, storms, endless night, tiger ridges, crocodile deltas, swamp fever, and a race against a volcano). Earn up to 3 ⭐ per island and unlock starting gear and a golden flag.
+
 Modes: vs computer (Easy / Normal / Hard) or 2 players on one screen. Works with touch (drag, pinch, tap, swipe), mouse and keyboard.
 
 ## Run it locally

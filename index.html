@@ -109,6 +109,52 @@
   #win { align-items: flex-end; background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,.5)); }
   #winBox { background: var(--parch); color: var(--ink); border-radius: 16px; padding: 24px; max-width: 520px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
   #winBox h2 { font-size: 28px; margin-bottom: 8px; }
+  /* adventure campaign */
+  #campBtn { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 18px; margin: 4px 0 4px; text-align: left; font-size: 20px;
+    background: linear-gradient(135deg, #1f6f8b, #145167); color: #fff; box-shadow: 0 4px 0 #0c3443; border-radius: 14px; }
+  #campBtn .big { font-size: 34px; }
+  #campBtn small { display: block; font-size: 13px; font-weight: 400; opacity: .9; }
+  #campBtn:disabled { opacity: .55; }
+  .or { text-align: center; margin: 10px 0 0; font-style: italic; opacity: .75; }
+  #campaign, #isleCard { z-index: 25; }
+  #isleCard { z-index: 26; }
+  #campBox { background: var(--parch); color: var(--ink); border-radius: 18px; padding: 16px 18px; width: min(940px, 100%); max-height: calc(100vh - 24px); overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6), inset 0 0 70px rgba(120,80,20,.4); }
+  #campHead { display: flex; align-items: center; gap: 12px; }
+  #campHead h2 { flex: 1; text-align: center; font-size: 26px; }
+  #campStars { font-weight: 700; font-size: 18px; white-space: nowrap; }
+  .campTag { text-align: center; font-style: italic; margin: 4px 0 10px; }
+  button.ghost.dark { background: rgba(60,40,10,.14); color: var(--ink); }
+  #campSea { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 58vh; border-radius: 14px; overflow: hidden;
+    background: radial-gradient(ellipse at 30% 30%, #4fb3c8, #1d7a96 55%, #0f5068); box-shadow: inset 0 0 40px rgba(0,30,50,.6); }
+  #campSea svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #campRoute { fill: none; stroke: rgba(255,248,220,.75); stroke-width: .5; stroke-dasharray: 1.4 1.2; vector-effect: non-scaling-stroke; stroke-width: 3; }
+  .isle { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px;
+    background: radial-gradient(circle at 50% 40%, #f3dfa0 0 34%, #7cb342 35% 52%, transparent 53%); padding: 4px 6px; box-shadow: none; border-radius: 50%;
+    color: #fff; font-weight: 700; min-width: 0; }
+  .isle .ic { font-size: 30px; line-height: 44px; width: 52px; height: 48px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+  .isle .nm { font-size: 12px; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 6px #000; background: rgba(0,0,0,.35); padding: 1px 6px; border-radius: 8px; }
+  .isle .st { font-size: 11px; letter-spacing: -1px; text-shadow: 0 1px 2px #000; }
+  .isle.locked { filter: grayscale(.8) brightness(.8); }
+  .isle:not(.locked):hover .ic { transform: scale(1.12); }
+  #campaign h3 { margin: 14px 0 6px; } #campaign h3 small { font-weight: 400; font-size: 12px; }
+  #campRewards { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rw { flex: 1 1 140px; background: rgba(255,255,255,.35); border-radius: 10px; padding: 6px 10px; opacity: .6; font-size: 15px; }
+  .rw small { display: block; font-size: 11px; }
+  .rw.got { opacity: 1; background: rgba(255,255,255,.75); border: 2px solid #c79a2a; }
+  #isleBox { background: var(--parch); color: var(--ink); border-radius: 16px; padding: 20px 24px; max-width: 460px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6); max-height: calc(100vh - 24px); overflow-y: auto; }
+  #isleIcon { font-size: 54px; }
+  #isleMeta { font-size: 13px; opacity: .8; margin: 2px 0 10px; }
+  #isleStory { font-size: 15px; line-height: 1.45; }
+  #isleRule { font-weight: 700; color: #8a3b12; margin: 10px 0; }
+  #isleGoals { list-style: none; padding: 0; margin: 8px 0 14px; text-align: left; display: inline-block; }
+  #isleGoals li { opacity: .7; margin: 3px 0; } #isleGoals li.got { opacity: 1; font-weight: 700; }
+  .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+  #winStars { margin: 10px 0; font-size: 16px; } #winStars div { opacity: .6; margin: 3px 0; } #winStars div.got { opacity: 1; font-weight: 700; }
+  #winReward { font-weight: 700; color: #7a4d00; }
+  #noteText { white-space: pre-line; }
+  @media (max-width: 640px) { .isle .ic { font-size: 22px; width: 38px; height: 36px; line-height: 34px; } .isle .nm { font-size: 10px; } #campHead h2 { font-size: 20px; } }
+
   #loadErr { color: #a1261b; font-weight: 700; text-align: center; }
   #top button.ghost, #top .chip { background: rgba(14,22,16,.72); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
   #soundBox { display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; }
@@ -181,6 +227,8 @@
   <div id="startBox">
     <h1>🗺️ Treasure Rivals</h1>
     <p class="tag">Two leaders. Two crews of five. One buried treasure.</p>
+    <button id="campBtn" disabled><span class="big">🗺️⛵</span><span><b>Adventure Campaign</b><small>Sail to 10 islands, earn stars, unlock rewards</small></span></button>
+    <p class="or">or set up a quick game</p>
     <h3>Where is the treasure hidden?</h3>
     <div class="row" id="settingRow">
       <div class="choice sel" data-v="jungle"><div class="big">🌴🐅</div><b>The Jungle</b><br><small>Tigers, Crocodile River, Thunder Peaks, bandits</small></div>
@@ -268,10 +316,33 @@
   <div id="winBox">
     <h2 id="winTitle"></h2>
     <p id="winText"></p>
-    <button id="againBtn">Play Again</button>
+    <div id="winStars"></div>
+    <p id="winReward"></p>
+    <div class="btns"><button id="nextBtn">Next island</button><button id="againBtn">Play Again</button><button id="mapBtn" class="ghost dark">🗺️ Island map</button></div>
   </div>
 </div>
 
-<script type="module" src="game.js?v=23"></script>
+<div class="overlay" id="campaign">
+  <div id="campBox">
+    <div id="campHead"><button id="campBack" class="ghost dark">← Back</button><h2>⛵ The Sunken Crown</h2><span id="campStars"></span></div>
+    <p class="campTag">Captain Ember hid a piece of the Sunken Crown on each island. Win an island to sail on to the next.</p>
+    <div id="campSea"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline id="campRoute" /></svg></div>
+    <h3>🎁 Rewards <small>(for your crew in every game vs the computer)</small></h3>
+    <div id="campRewards"></div>
+  </div>
+</div>
+<div class="overlay" id="isleCard">
+  <div id="isleBox">
+    <div id="isleIcon"></div>
+    <h2 id="isleName"></h2>
+    <p id="isleMeta"></p>
+    <p id="isleStory"></p>
+    <p id="isleRule"></p>
+    <ul id="isleGoals"></ul>
+    <div class="btns"><button id="isleBack" class="ghost dark">Back</button><button id="sailBtn">⛵ Set sail!</button></div>
+  </div>
+</div>
+
+<script type="module" src="game.js?v=24"></script>
 </body>
 </html>
