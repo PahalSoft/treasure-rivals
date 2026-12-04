@@ -1,5 +1,7 @@
 # 🗺️ Treasure Rivals
 
+**Play now: https://treasure.pahalsoft.com**
+
 A 3D two-team treasure race for the browser. Two leaders, two crews of five, one buried treasure, set in the jungle or at the seashore.
 
 ## How to play
