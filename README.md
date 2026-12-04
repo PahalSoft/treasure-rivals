@@ -16,7 +16,7 @@ A 3D two-team treasure race for the browser. Two leaders, two crews of five, one
 
 **Adventure Campaign:** sail to 10 islands (fog, storms, endless night, tiger ridges, crocodile deltas, swamp fever, and a race against a volcano). Earn up to 3 ⭐ per island and unlock starting gear and a golden flag.
 
-Modes: vs computer (Easy / Normal / Hard) or 2 players on one screen. Works with touch (drag, pinch, tap, swipe), mouse and keyboard.
+Modes: vs computer (Easy / Normal / Hard), 2 players on one screen, or **🌐 Online**: one player creates a room and sends the 5-letter code (or invite link) to a friend on another device. Works with touch (drag, pinch, tap, swipe), mouse and keyboard.
 
 ## Run it locally
 
@@ -34,8 +34,13 @@ Then open http://localhost:8765 in your browser.
 - `game.js`: the whole game (three.js scene, map generation, crews, animals, mini-games, AI, sound)
 - `assets/`: soldier and animal models, water texture
 - `vendor/`: three.js r160 and the add-ons it uses
+- `server/`: Firebase Realtime Database rules for the online relay (deploy with `firebase deploy --only database` from this folder)
 - `classic-2d.html`: the earlier 2D version
 - `screenshots/`: screenshots and icon images
+
+## Online play
+
+Online games go through a small Firebase Realtime Database relay (project `treasure-rivals-game`, region asia-southeast1). Each room lives at `rooms/<CODE>`; the host deletes it when the game ends. The player whose turn it is runs that turn and sends the moves, the log and the final game state to the other screen.
 
 ## Credits
 

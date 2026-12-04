@@ -109,6 +109,18 @@
   #win { align-items: flex-end; background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,.5)); }
   #winBox { background: var(--parch); color: var(--ink); border-radius: 16px; padding: 24px; max-width: 520px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
   #winBox h2 { font-size: 28px; margin-bottom: 8px; }
+
+  /* online lobby */
+  .netRow { align-items: stretch; }
+  .netCol { flex: 1; min-width: 200px; background: rgba(255,255,255,.4); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .netCol small { opacity: .8; }
+  .joinLine { display: flex; gap: 8px; }
+  #joinCode { flex: 1; min-width: 0; font: 700 22px/1 monospace; letter-spacing: 4px; text-transform: uppercase; padding: 8px 10px; border-radius: 10px; border: 2px solid #8a5a1b; background: #fffaf0; color: var(--ink); }
+  #roomBox { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; background: rgba(255,255,255,.7); border: 2px dashed #8a5a1b; border-radius: 12px; padding: 10px; font-weight: 700; }
+  #roomCode { font: 800 30px/1 monospace; letter-spacing: 6px; color: #1f6f8b; }
+  #netStartBtn { display: block; margin: 8px auto 0; font-size: 18px; padding: 12px 22px; }
+  #netStatus { text-align: center; min-height: 20px; margin: 8px 0 0; }
+  #netStatus.good { color: #1c6b2a; font-weight: 700; } #netStatus.bad { color: #9b2c12; font-weight: 700; }
   /* adventure campaign */
   #campBtn { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 18px; margin: 4px 0 4px; text-align: left; font-size: 20px;
     background: linear-gradient(135deg, #1f6f8b, #145167); color: #fff; box-shadow: 0 4px 0 #0c3443; border-radius: 14px; }
@@ -238,6 +250,27 @@
     <div class="row" id="modeRow">
       <div class="choice sel" data-v="ai"><div class="big">🧑 vs 🤖</div><b>Vs Computer</b></div>
       <div class="choice" data-v="2p"><div class="big">🧑 vs 🧑</div><b>2 Players</b><br><small>take turns on one screen</small></div>
+      <div class="choice" data-v="online"><div class="big">🧑 🌐 🧑</div><b>Online</b><br><small>play a friend on another device</small></div>
+    </div>
+    <div id="onlineWrap" style="display:none">
+      <h3>Play online with a friend</h3>
+      <div class="row netRow">
+        <div class="netCol">
+          <b>Start a room</b><small>You'll get a code to send to your friend.</small>
+          <button id="hostBtn" disabled>🏠 Create room</button>
+        </div>
+        <div class="netCol">
+          <b>Join a room</b><small>Type the code your friend sent you.</small>
+          <div class="joinLine"><input id="joinCode" placeholder="CODE" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="joinBtn" disabled>Join</button></div>
+        </div>
+      </div>
+      <div id="roomBox" style="display:none">
+        Room code <span id="roomCode"></span>
+        <button id="copyBtn" class="ghost dark">🔗 Copy invite link</button>
+        <button id="leaveBtn" class="ghost dark">Leave</button>
+      </div>
+      <p id="netStatus"></p>
+      <button id="netStartBtn" style="display:none">Start the online hunt ➜</button>
     </div>
     <div id="diffWrap">
       <h3>How tough is the computer?</h3>
@@ -248,8 +281,8 @@
       </div>
     </div>
     <div class="row">
-      <label class="field">🔴 Red team leader <input id="nameA" value="Captain Rhea" maxlength="18"></label>
-      <label class="field">🔵 Blue team leader <input id="nameB" value="Chief Toro" maxlength="18"></label>
+      <label class="field" id="nameALabel">🔴 Red team leader <input id="nameA" value="Captain Rhea" maxlength="18"></label>
+      <label class="field" id="nameBLabel">🔵 Blue team leader <input id="nameB" value="Chief Toro" maxlength="18"></label>
     </div>
     <div class="how">
       <b>How to play</b>
@@ -343,6 +376,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=24"></script>
+<script type="module" src="game.js?v=26"></script>
 </body>
 </html>

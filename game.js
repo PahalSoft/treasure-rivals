@@ -754,9 +754,9 @@ function disposeWorld() {
   world = null;
 }
 
-function buildWorld(gen, st) {
+function buildWorld(gen, st, wseed) {
   disposeWorld();
-  seed = rand(1e9); rng = mulberry(seed);
+  seed = wseed || rand(1e9); rng = mulberry(seed);
   world = { ...gen, setting: st, group: new THREE.Group(), fires: [] };
   scene.add(world.group);
   world.terrain = buildTerrain(world.group);
@@ -1056,6 +1056,7 @@ function floatText(text, x, y, z, color = '#fff') {
 }
 function floatAt(team, text, color) {
   if (team.cx === undefined) return;
+  if (online() && NET.live && game && game.teams.includes(team)) netSend({ t: 'float', id: team.id, s: text, c: color });
   const busy = floats.filter(f => f.team === team && f.t < 0.5).length;
   floatText(text, team.cx, groundY(team.cx, team.cz) + 2.3 + busy * 0.55, team.cz, color);
   floats[floats.length - 1].team = team;
@@ -1379,6 +1380,10 @@ async function removeGang(gang) {
 }
 
 function moveAlong(group, pts, speed = 3.2) {
+  if (online() && NET.live && pts.length && game && world) {
+    const ai = world.animals.indexOf(group), who = game.teams.includes(group) ? 'T' + group.id : ai >= 0 ? 'A' + ai : null;
+    if (who) netSend({ t: 'mv', who, pts: pts.map(p => [Math.round(p.x * 100) / 100, Math.round(p.z * 100) / 100]), sp: speed });
+  }
   return new Promise(res => {
     if (!pts.length) return res();
     group.route = pts; group.routeIdx = 0; group.routeSpeed = speed; group.routeDone = res;
@@ -2000,7 +2005,8 @@ function damage(team, n) {
 // ======================================================================
 // UI: log, crew cards, parchment maps
 // ======================================================================
-function log(msg) {
+function log(msg, alt) {
+  if (online() && NET.live && alt !== false) netSend({ t: 'log', s: alt === undefined ? msg : alt });
   const li = document.createElement('li'); li.textContent = msg;
   const ul = $('log'); ul.prepend(li);
   while (ul.children.length > 50) ul.lastChild.remove();
@@ -2011,7 +2017,7 @@ function buildSide() {
   game.teams.forEach(t => {
     const card = document.createElement('div');
     card.className = 'card'; card.id = 'card' + t.id;
-    const who = mode === 'ai' ? (t.ai ? ' 🤖' : ' (you)') : '';
+    const who = mode === 'ai' ? (t.ai ? ' 🤖' : ' (you)') : online() ? (t.ai ? ' 🌐' : ' (you)') : '';
     card.innerHTML = `<div class="head" style="background:${t.css}"><div><h3>${t.name}${who}</h3><small>Leader: ${esc(t.leader)}</small></div><div style="font-size:22px">${t.id ? '🔵' : '🔴'}</div></div>
       <div class="members" id="mem${t.id}"></div><div class="status" id="st${t.id}"></div>
       <div class="mapLabel">📜 ${t.name}' treasure map</div><canvas width="504" height="336" id="map${t.id}" title="Tap to open the big map"></canvas>`;
@@ -2049,7 +2055,7 @@ const ITEMS = {
   trap: { icon: '🪤', name: 'Trap', desc: 'Use it to hide a trap on your tile for the rival crew.' },
 };
 const LOOT = ['rope', 'rope', 'medkit', 'medkit', 'machete', 'logs', 'torch', 'torch', 'compass', 'trap', 'trap'];
-const viewTeam = () => mode === 'ai' ? game.teams[0] : game.teams[game.cur];
+const viewTeam = () => mode === 'ai' ? game.teams[0] : online() ? game.teams[NET.me] : game.teams[game.cur];
 function updateVisibility() {
   if (!world || !game) return;
   const v = viewTeam();
@@ -2074,7 +2080,7 @@ function updateUI() {
     drawParchment($('map' + t.id), t);
   });
   const t = game.teams[game.cur];
-  $('turnLabel').textContent = `${t.id ? '🔵' : '🔴'} ${t.leader}'s turn`;
+  $('turnLabel').textContent = online() && !t.ai ? `${t.id ? '🔵' : '🔴'} Your turn` : `${t.id ? '🔵' : '🔴'} ${t.leader}'s turn`;
   $('turnLabel').style.background = t.css;
   $('goalChip').textContent = game.over ? '🏆 Game over' : '❓ What now? ' + goalText(viewTeam());
   placeHud();
@@ -2100,7 +2106,7 @@ function useItem(t, k) {
   if (!(t.items[k] > 0)) return false;
   if (k === 'medkit') {
     const m = t.members.filter(m => m.hp < m.max).sort((a, b) => a.hp - b.hp)[0];
-    if (!m) { log('🩹 Nobody is hurt right now.'); return false; }
+    if (!m) { log('🩹 Nobody is hurt right now.', false); return false; }
     m.hp = Math.min(m.max, m.hp + 2);
     floatAt(t, '+2 ❤️', '#6dff8a'); SFX.play('good');
     log(`🩹 ${t.name} patch up ${m.name} (${m.hp}/${m.max} ❤️).`);
@@ -2109,12 +2115,12 @@ function useItem(t, k) {
   else if (k === 'trap') {
     const bad = world.traps.some(p => p.x === t.x && p.y === t.y) || game.teams.some(o => o.startX === t.x && o.startY === t.y) ||
       (t.x === world.treasure.x && t.y === world.treasure.y) || world.shrineObjs.some(s => s.x === t.x && s.y === t.y) || isBridge(t.x, t.y);
-    if (bad) { if (!t.ai) log('🪤 You cannot hide a trap here.'); return false; }
+    if (bad) { if (!t.ai) log('🪤 You cannot hide a trap here.', false); return false; }
     const mesh = makeTrapMesh(), c = tileCenter(t.x, t.y);
     const px = c.x + (Math.random() - 0.5) * 0.6, pz = c.z + (Math.random() - 0.5) * 0.6;
     mesh.position.set(px, groundY(px, pz) + 0.02, pz); world.group.add(mesh);
     world.traps.push({ x: t.x, y: t.y, owner: t.id, mesh, sprung: false });
-    log(t.ai && mode === 'ai' ? `🤫 ${t.name} are up to something sneaky…` : `🪤 ${t.name} hide a trap here. The rivals can't see it!`);
+    log(t.ai && mode !== '2p' ? `🤫 ${t.name} are up to something sneaky…` : `🪤 ${t.name} hide a trap here. The rivals can't see it!`, `🤫 ${t.name} are up to something sneaky…`);
   }
   t.items[k]--;
   updateUI();
@@ -2295,7 +2301,7 @@ function drawParchment(cv, team) {
     }
     g.stroke(); g.setLineDash([]);
   };
-  const mine0 = !(mode === 'ai' && team.ai);
+  const mine0 = !(mode !== '2p' && team.ai);
   const carrying = game && game.carrier === team, rivalHas = game && game.carrier && game.carrier !== team;
   if (carrying) route(team.x, team.y, { x: team.startX, y: team.startY }, 'rgba(176,120,0,.95)', 2.6);
   if (rivalHas) route(team.x, team.y, { x: game.carrier.x, y: game.carrier.y }, 'rgba(150,25,15,.85)', 1.8);
@@ -2380,7 +2386,7 @@ function drawParchment(cv, team) {
     g.fillStyle = team.css; g.strokeStyle = '#2a1606'; g.lineWidth = 1.4 * k;
     g.beginPath(); g.moveTo(px, py); g.arc(hx, hy, r, Math.PI - 0.62, Math.PI * 2 + 0.62); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#fff8e6'; g.beginPath(); g.arc(hx, hy, r * 0.42, 0, 7); g.fill(); g.stroke();
-    const mine = !(mode === 'ai' && team.ai);
+    const mine = !(mode !== '2p' && team.ai);
     const txt = (mine ? 'You are here' : `${team.leader}'s crew`) + (carrying ? ' 💰' : '');
     g.font = `bold ${7.5 * k}px Georgia, serif`; g.textAlign = 'center';
     const tw = g.measureText(txt).width + 8 * k, th = 11 * k;
@@ -3128,6 +3134,12 @@ async function teamFight(mover, defender) {
 async function startTurn() {
   if (game.over) return;
   const team = game.teams[game.cur];
+  if (isRemote(team)) {
+    NET.live = false; game.state = 'remote'; game.reach = null; clearHL(); updateUI();
+    banner(`⏳ ${team.leader} is playing…`); setTimeout(() => game && game.state === 'remote' && banner(null), 1600);
+    return;
+  }
+  if (online()) NET.live = true;
   if (team.machete > 0) team.machete--;
   updateUI();
   focusOn(team.cx, team.cz);
@@ -3148,6 +3160,7 @@ async function endTurn() {
   if (game.over) return;
   game.cur = 1 - game.cur;
   if (game.cur === game.first) { await newRound(); if (game.over) return; }
+  if (online() && NET.live) { NET.live = false; netSend({ t: 'turn', s: snapshot() }); }
   startTurn();
 }
 async function newRound() {
@@ -3322,10 +3335,298 @@ function openCampaign() {
 }
 
 // ======================================================================
+// Online multiplayer: two browsers linked through a tiny Firebase relay room.
+// The player whose turn it is runs that turn (and the world round that follows);
+// the other screen watches the moves and log, then gets the full state.
+// ======================================================================
+const NET = { on: false, peer: null, conn: null, me: 0, host: false, code: '', live: false, remoteName: '', applying: false, timer: null };
+const ROOM_PREFIX = 'treasure-rivals-', CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+let modelsReady = false;
+const online = () => mode === 'online';
+const isRemote = t => online() && t.id !== NET.me;
+const netSend = msg => { if (NET.conn && NET.conn.open) try { NET.conn.send(msg); } catch (e) { console.warn(e); } };
+const myName = () => { const v = $('nameA').value.trim(); return v && !(NET.me === 1 && v === 'Captain Rhea') ? v : (NET.me ? 'Chief Toro' : 'Captain Rhea'); };
+function netStatus(html, cls = '') { $('netStatus').innerHTML = html; $('netStatus').className = cls; }
+function netReset() {
+  clearTimeout(NET.timer); NET.ticket = null;
+  const { conn, peer } = NET;
+  Object.assign(NET, { on: false, peer: null, conn: null, live: false, code: '', remoteName: '' });
+  try { conn && conn.close(); } catch (e) { /* ignore */ }
+  try { peer && peer.destroy(); } catch (e) { /* ignore */ }
+  $('roomBox').style.display = 'none';
+  syncStart();
+}
+// test transport (?net=bc): two tabs of the same browser talk over a BroadcastChannel instead of the internet
+const BC_TEST = new URLSearchParams(location.search).get('net') === 'bc';
+function bcConn(code, self) {
+  const ch = new BroadcastChannel('trv-' + code), h = {};
+  const c = { open: false, send: m => ch.postMessage({ from: self, m }), close: () => { ch.postMessage({ from: self, bye: 1 }); ch.close(); }, on: (e, f) => { h[e] = f; } };
+  ch.onmessage = e => {
+    const d = e.data;
+    if (d.from === self) return;
+    if (d.bye) { c.open = false; h.close && h.close(); return; }
+    if (d.hi) { if (!c.open) { c.open = true; ch.postMessage({ from: self, hi: 1 }); h.open && h.open(); } return; }
+    h.data && h.data(d.m);
+  };
+  setTimeout(() => ch.postMessage({ from: self, hi: 1 }), 50);
+  return c;
+}
+// the real transport: a Firebase Realtime Database room, written with REST and read live with EventSource.
+// Sends are queued and posted one batch at a time, so messages always arrive in order.
+const FB_DB = 'https://treasure-rivals-game-default-rtdb.asia-southeast1.firebasedatabase.app';
+const fbUrl = path => `${FB_DB}/rooms/${path}.json`;
+function fbConn(code, self) {
+  const h = {}, seen = new Set(), queue = [];
+  let partner = null, es = null, beat = null, watch = null, closed = false, sending = false, lastSeen = Date.now();
+  const post = (msgs, to = partner) => fetch(fbUrl(code + '/m'), { method: 'POST', keepalive: true, body: JSON.stringify({ f: self, to: to || '', d: JSON.stringify(msgs) }) });
+  const flush = async () => {
+    if (sending || !queue.length) return;
+    sending = true;
+    const batch = queue.splice(0, queue.length);
+    try { await post(batch); } catch (e) { queue.unshift(...batch); await sleep(800); }
+    sending = false;
+    if (queue.length && !closed) flush();
+  };
+  const finish = () => {
+    if (closed) return;
+    closed = true; c.open = false;
+    es && es.close(); clearInterval(beat); clearInterval(watch);
+    if (self === 'h') fetch(fbUrl(code), { method: 'DELETE', keepalive: true }).catch(() => {}); // the host tidies the room away
+    h.close && h.close();
+  };
+  const c = {
+    open: false,
+    send: m => { if (closed) return; queue.push(m); flush(); },
+    on: (e, f) => { h[e] = f; },
+    close: async () => {
+      if (closed) return;
+      try { if (partner) await post([{ t: '_bye' }]); if (self === 'h') await fetch(fbUrl(code), { method: 'DELETE', keepalive: true }); } catch (e) { /* offline */ }
+      finish();
+    },
+    bye: () => {
+      if (closed) return;
+      if (partner) post([{ t: '_bye' }]).catch(() => {});
+      if (self === 'h') fetch(fbUrl(code), { method: 'DELETE', keepalive: true }).catch(() => {});
+    },
+  };
+  const onMsg = (key, v) => {
+    if (!v || seen.has(key)) return;
+    seen.add(key);
+    if (v.f === self || (v.to && v.to !== self)) return;
+    let msgs; try { msgs = JSON.parse(v.d); } catch (e) { return; }
+    for (const m of msgs) {
+      if (m.t === '_hi') {
+        if (!partner && (self === 'h' ? v.f[0] === 'g' : v.f === 'h')) {
+          partner = v.f; lastSeen = Date.now(); c.open = true;
+          if (self === 'h') post([{ t: '_hi' }]);
+          h.open && h.open();
+        } else if (self === 'h' && partner && v.f !== partner) post([{ t: 'full' }], v.f);
+        continue;
+      }
+      if (!partner) { if (m.t === 'full' && v.f === 'h') h.data && h.data(m); continue; }
+      if (v.f !== partner) continue;
+      if (m.t === '_bye') { finish(); return; }
+      h.data && h.data(m);
+    }
+  };
+  const onEvent = e => {
+    let ev; try { ev = JSON.parse(e.data); } catch (err) { return; }
+    const { path, data } = ev;
+    if (path === '/' && data === null && partner) { finish(); return; } // the host closed the room
+    if (path === '/') { if (data && data.m) Object.keys(data.m).sort().forEach(k => onMsg(k, data.m[k])); if (data && data.p && partner && data.p[partner]) lastSeen = Date.now(); return; }
+    if (path === '/m') { if (data) Object.keys(data).sort().forEach(k => onMsg(k, data[k])); return; }
+    if (path.startsWith('/m/')) { onMsg(path.slice(3), data); return; }
+    if (partner && path === '/p/' + partner) lastSeen = Date.now();
+  };
+  es = new EventSource(fbUrl(code));
+  es.addEventListener('put', onEvent);
+  es.addEventListener('patch', onEvent);
+  es.addEventListener('open', () => { if (self !== 'h' && !partner) post([{ t: '_hi' }], 'h'); });
+  // heartbeat: each side stamps its id every 8s; no stamp from the partner for 30s means they are gone
+  const stamp = () => fetch(fbUrl(`${code}/p/${self}`), { method: 'PUT', body: String(Date.now()) }).catch(() => {});
+  stamp(); beat = setInterval(stamp, 8000);
+  watch = setInterval(() => { if (partner && Date.now() - lastSeen > 30000) finish(); }, 3000);
+  return c;
+}
+async function roomStamp(code) {
+  const r = await fetch(fbUrl(code + '/h'));
+  return r.ok ? r.json() : null;
+}
+async function hostRoom() {
+  netReset();
+  NET.host = true; NET.me = 0;
+  const ticket = NET.ticket = {};
+  netStatus('Opening a room…');
+  try {
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code = Array.from({ length: 5 }, () => CODE_CHARS[rand(CODE_CHARS.length)]).join('');
+      if (BC_TEST) break;
+      const st = await roomStamp(code);
+      if (st === null || Date.now() - st > 6 * 3600e3) break;
+    }
+    if (!BC_TEST) await fetch(fbUrl(code), { method: 'PUT', body: JSON.stringify({ h: Date.now() }) });
+    if (NET.ticket !== ticket) return;
+    NET.code = code;
+    $('roomCode').textContent = code; $('roomBox').style.display = '';
+    netStatus('Waiting for your friend to join… Send them the code or the invite link.');
+    bindConn(BC_TEST ? bcConn(code, 'h') : fbConn(code, 'h'));
+  } catch (e) {
+    console.warn(e);
+    if (NET.ticket === ticket) netStatus('Could not reach the game server. Check your internet connection and try again.', 'bad');
+  }
+}
+async function joinRoom(raw) {
+  const code = (raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 5) return netStatus('Type the 5-letter room code your friend gave you.', 'bad');
+  netReset();
+  NET.host = false; NET.me = 1;
+  const ticket = NET.ticket = {};
+  netStatus(`Connecting to room ${code}…`);
+  if (!BC_TEST) {
+    try {
+      const st = await roomStamp(code);
+      if (NET.ticket !== ticket) return;
+      if (st === null) return netStatus(`No room called <b>${code}</b>. Check the code (your friend must keep their game open).`, 'bad');
+    } catch (e) { return netStatus('Could not reach the game server. Check your internet connection and try again.', 'bad'); }
+  }
+  bindConn(BC_TEST ? bcConn(code, 'g') : fbConn(code, 'g' + Math.random().toString(36).slice(2, 8)));
+  NET.timer = setTimeout(() => {
+    if (NET.ticket === ticket && !NET.on) netStatus('The room did not answer. Check that your friend still has the game open, or the room may be full.', 'bad');
+  }, 15000);
+}
+function bindConn(c) {
+  NET.conn = c;
+  c.on('open', () => { clearTimeout(NET.timer); NET.on = true; netSend({ t: 'hello', name: myName() }); });
+  c.on('data', m => { try { onNet(m); } catch (e) { console.error(e); } });
+  c.on('close', onNetClose);
+  c.on('error', onNetClose);
+}
+function onNetClose() {
+  if (!NET.conn) return;
+  const name = NET.remoteName || 'Your friend';
+  NET.conn = null; NET.on = false; NET.live = false;
+  syncStart();
+  if (game && online() && !game.over) {
+    game.over = true; game.state = 'over'; renderActions(); clearHL(); banner(null);
+    showNote('🔌', 'Connection lost', `${name} left the game or lost their connection. The online game has ended.`).then(() => { backToMenu(); netReset(); netStatus('The last game ended. Create or join a new room.'); });
+  } else netStatus(`${esc(name)} left the room.`, 'bad');
+}
+function onNet(m) {
+  if (m.t === 'hello') {
+    NET.remoteName = String(m.name || '').slice(0, 18) || (NET.host ? 'Chief Toro' : 'Captain Rhea');
+    netStatus(NET.host ? `✅ <b>${esc(NET.remoteName)}</b> joined! Pick where to hunt, then press Start.` : `✅ Connected to <b>${esc(NET.remoteName)}</b>'s room. Waiting for them to start the hunt…`, 'good');
+    syncStart();
+  } else if (m.t === 'bye') { onNetClose(); return; }
+  else if (m.t === 'full') { netStatus('That room already has two players.', 'bad'); netReset(); }
+  else if (m.t === 'start' && !NET.host) {
+    $('win').classList.remove('show'); $('note').classList.remove('show');
+    if (game) backToMenu(false);
+    setting = m.setting; mode = 'online'; CAMP.isle = null;
+    startGame({ gen: { ...m.gen, bridges: new Set(m.gen.bridges) }, wseed: m.wseed, first: m.first, names: m.names, animals: m.animals });
+  }
+  if (!game) return;
+  if (m.t === 'mv') {
+    const g = m.who[0] === 'T' ? game.teams[+m.who.slice(1)] : world.animals[+m.who.slice(1)];
+    if (!g) return;
+    const pts = m.pts.map(([x, z]) => ({ x, z }));
+    moveAlong(g, pts, m.sp);
+    if (m.who[0] === 'T' && cam.mode === 'free') focusOn(pts[pts.length - 1].x, pts[pts.length - 1].z);
+  } else if (m.t === 'log') log(m.s);
+  else if (m.t === 'float') { const t = game.teams[m.id]; if (t) floatAt(t, m.s, m.c); }
+  else if (m.t === 'turn') { applySnap(m.s); startTurn(); }
+  else if (m.t === 'end') { applySnap(m.s); NET.applying = true; endGame(game.teams[m.w], m.text); NET.applying = false; }
+}
+addEventListener('pagehide', () => { if (NET.conn && NET.conn.bye) NET.conn.bye(); else netSend({ t: 'bye' }); });
+function snapshot() {
+  return {
+    g: { cur: game.cur, round: game.round, weather: game.weather, dug: game.dug, carrier: game.carrier ? game.carrier.id : -1 },
+    teams: game.teams.map(t => ({ x: t.x, y: t.y, hp: t.members.map(m => [m.hp, m.max]), items: t.items, pieces: [...t.pieces], stunned: t.stunned, bonus: t.bonus, machete: t.machete, compass: t.compass })),
+    crates: world.crateObjs.map(c => (c.taken ? 1 : 0)),
+    traps: world.traps.map(t => [t.x, t.y, t.owner]),
+    animals: world.animals.map(a => [a.x, a.y]),
+    broken: world.bridgeObjs.map(b => (b.broken ? 1 : 0)),
+    flooded: world.flooded,
+  };
+}
+// move a group to its tile, unless it is already walking there
+function settle(g, x, y, sp) {
+  const c = tileCenter(x, y), end = g.route && g.route[g.route.length - 1];
+  const changed = g.x !== x || g.y !== y;
+  g.x = x; g.y = y;
+  if (end && Math.hypot(end.x - c.x, end.z - c.z) < 1.2) return;
+  if (changed || Math.hypot(g.cx - c.x, g.cz - c.z) > 1.2) moveAlong(g, [c], sp);
+}
+function applySnap(s) {
+  game.round = s.g.round; $('roundChip').textContent = roundText();
+  if (s.g.weather !== game.weather) applyWeather(s.g.weather);
+  game.cur = s.g.cur;
+  if (s.g.dug && !game.dug) {
+    const C = world.chest; world.xMark.visible = false;
+    C.chest.visible = true; C.chest.scale.setScalar(0.6); C.chest.rotation.y = 0; C.lidPivot.rotation.x = 0; C.glow.intensity = 1.2; C.anim = false;
+  }
+  game.dug = s.g.dug;
+  game.carrier = s.g.carrier >= 0 ? game.teams[s.g.carrier] : null;
+  s.teams.forEach((d, i) => {
+    const t = game.teams[i];
+    t.members.forEach((m, k) => { [m.hp, m.max] = d.hp[k]; });
+    Object.assign(t, { items: d.items, pieces: new Set(d.pieces), stunned: d.stunned, bonus: d.bonus, machete: d.machete, compass: d.compass, fixedY: null });
+    settle(t, d.x, d.y, 3.3);
+  });
+  world.crateObjs.forEach((c, i) => { if (s.crates[i] && !c.taken) { c.taken = true; world.group.remove(c.mesh); } });
+  const tk = (x, y, o) => `${x},${y},${o}`, want = new Set(s.traps.map(t => tk(...t)));
+  world.traps = world.traps.filter(t => { const keep = want.has(tk(t.x, t.y, t.owner)); if (!keep) world.group.remove(t.mesh); return keep; });
+  for (const [x, y, owner] of s.traps) {
+    if (world.traps.some(t => t.x === x && t.y === y && t.owner === owner)) continue;
+    const mesh = makeTrapMesh(), c = tileCenter(x, y);
+    mesh.position.set(c.x, groundY(c.x, c.z) + 0.02, c.z); world.group.add(mesh);
+    world.traps.push({ x, y, owner, mesh, sprung: false });
+  }
+  world.bridgeObjs.forEach((b, i) => {
+    if (!s.broken[i] || b.broken) return;
+    b.broken = true; b.keys.forEach(k => world.bridges.delete(k)); world.group.remove(b.group);
+  });
+  world.animals.forEach((a, i) => { const p = s.animals[i]; if (p) settle(a, p[0], p[1], 2); });
+  if (s.flooded !== world.flooded) { world.flooded = s.flooded; world.tideTarget = s.flooded ? 0.15 : WATER_Y; }
+  world.fields = {};
+  updateUI();
+}
+function hostStartOnline() {
+  if (!NET.on || !NET.host || !modelsReady) return;
+  setting = document.querySelector('#settingRow .choice.sel').dataset.v;
+  mode = 'online'; CAMP.isle = null;
+  const gen = genMap(setting), wseed = rand(1e9), first = rand(2), names = [myName(), NET.remoteName];
+  startGame({ gen, wseed, first, names });
+  netSend({ t: 'start', setting, gen: { ...gen, bridges: [...gen.bridges] }, wseed, first, names, animals: world.animals.map(a => [a.kind, a.x, a.y, a.zone]) });
+}
+function syncStart() {
+  const on = online();
+  $('onlineWrap').style.display = on ? '' : 'none';
+  $('nameBLabel').style.display = on ? 'none' : '';
+  $('nameALabel').firstChild.textContent = on ? '😀 Your name ' : '🔴 Red team leader ';
+  const b = $('startBtn');
+  if (!modelsReady) return;
+  if (!on) { b.disabled = false; b.textContent = 'Start the Hunt ➜'; $('netStartBtn').style.display = 'none'; return; }
+  b.disabled = !(NET.on && NET.host);
+  $('netStartBtn').style.display = NET.on && NET.host ? '' : 'none';
+  b.textContent = NET.on ? (NET.host ? 'Start the online hunt ➜' : `Waiting for ${NET.remoteName || 'the host'} to start…`) : 'Create or join a room first';
+}
+async function copyInvite() {
+  const url = `${location.origin}${location.pathname}?room=${NET.code}`;
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Treasure Rivals', text: `Join my treasure hunt! Room code ${NET.code}`, url }); return; }
+    await navigator.clipboard.writeText(url);
+    $('copyBtn').textContent = '✅ Link copied!';
+  } catch (e) { $('copyBtn').textContent = url; }
+  setTimeout(() => { $('copyBtn').textContent = '🔗 Copy invite link'; }, 2500);
+}
+
+// ======================================================================
 // Start / end
 // ======================================================================
 async function endGame(winner, text) {
   if (game.over) return;
+  if (online() && !NET.applying) { NET.live = false; netSend({ t: 'end', w: winner.id, text, s: snapshot() }); }
   game.over = true; game.state = 'over'; $('rollBtn').disabled = true;
   game.carrier = null;
   updateUI(); clearHL();
@@ -3357,7 +3658,7 @@ async function endGame(winner, text) {
   const I = CAMP.isle, last = I && I.id === ISLANDS.length;
   $('winStars').innerHTML = ''; $('winReward').textContent = '';
   $('nextBtn').style.display = 'none'; $('mapBtn').style.display = I ? '' : 'none';
-  $('againBtn').textContent = I ? '🔁 Retry island' : 'Play Again';
+  $('againBtn').textContent = I ? '🔁 Retry island' : online() ? (NET.host && NET.on ? '🔁 Rematch' : 'Back to lobby') : 'Play Again';
   if (I) {
     if (!winner.ai) {
       const before = CAMP.total(), n = campStars(winner);
@@ -3372,14 +3673,18 @@ async function endGame(winner, text) {
   setTimeout(() => $('win').classList.add('show'), 3200);
 }
 
-function startGame() {
-  const nameA = $('nameA').value.trim() || 'Captain Rhea', nameB = CAMP.isle ? CAMP.isle.rival : ($('nameB').value.trim() || 'Chief Toro');
+function startGame(net = null) {
+  const nameA = net ? net.names[0] : $('nameA').value.trim() || 'Captain Rhea', nameB = net ? net.names[1] : CAMP.isle ? CAMP.isle.rival : ($('nameB').value.trim() || 'Chief Toro');
   tickers.clear();
-  const gen = genMap(setting);
-  buildWorld(gen, setting);
-  game = { cur: rand(2), state: 'idle', reach: null, hover: null, over: false, round: 1, weather: 'day', carrier: null, dug: false };
+  const gen = net ? net.gen : genMap(setting);
+  buildWorld(gen, setting, net && net.wseed);
+  if (net && net.animals) {
+    world.animals.forEach(a => world.group.remove(a.h.wrap)); world.animals = [];
+    net.animals.forEach(([kind, x, y, zone]) => addAnimal(kind, { x, y }, zone));
+  }
+  game = { cur: net ? net.first : rand(2), state: 'idle', reach: null, hover: null, over: false, round: 1, weather: 'day', carrier: null, dug: false };
   game.first = game.cur;
-  game.teams = [makeTeam(0, nameA, gen.starts[0], false), makeTeam(1, nameB, gen.starts[1], mode === 'ai')];
+  game.teams = [makeTeam(0, nameA, gen.starts[0], online() && NET.me !== 0), makeTeam(1, nameB, gen.starts[1], mode === 'ai' || (online() && NET.me !== 1))];
   game.groups = [...game.teams];
   if (mode === 'ai') {
     const me = game.teams[0], hp = isleRule('hp', 0);
@@ -3424,6 +3729,7 @@ document.querySelectorAll('#modeRow .choice').forEach(el => el.onclick = () => {
   el.classList.add('sel'); mode = el.dataset.v;
 });
 $('startBtn').onclick = () => {
+  if (online()) { hostStartOnline(); return; }
   CAMP.isle = null;
   setting = document.querySelector('#settingRow .choice.sel').dataset.v;
   mode = document.querySelector('#modeRow .choice.sel').dataset.v;
@@ -3512,7 +3818,7 @@ const syncDiff = () => {
   $('diffWrap').style.display = mode === 'ai' ? '' : 'none';
 };
 document.querySelectorAll('#diffRow .choice').forEach(el => el.onclick = () => { difficulty = el.dataset.v; localStorage.setItem('tr_diff', difficulty); syncDiff(); });
-document.querySelectorAll('#modeRow .choice').forEach(el => el.addEventListener('click', syncDiff));
+document.querySelectorAll('#modeRow .choice').forEach(el => el.addEventListener('click', () => { syncDiff(); syncStart(); }));
 syncDiff();
 if (innerWidth < 1000) $('side').classList.add('hidden');
 function backToMenu(rebuild = true) {
@@ -3524,10 +3830,20 @@ function backToMenu(rebuild = true) {
   if (rebuild) { buildWorld(genMap(setting), setting); applyWeather('day'); }
   $('start').style.display = 'flex';
 }
-$('againBtn').onclick = () => { const I = CAMP.isle; backToMenu(!I); if (I) playIsland(I); };
+$('againBtn').onclick = () => {
+  const I = CAMP.isle, rematch = online() && NET.host && NET.on;
+  backToMenu(!I && !rematch);
+  if (I) playIsland(I); else if (rematch) hostStartOnline(); else syncStart();
+};
 $('nextBtn').onclick = () => { const I = CAMP.isle; backToMenu(false); playIsland(ISLANDS[I.id]); };
 $('mapBtn').onclick = () => { CAMP.isle = null; backToMenu(); openCampaign(); };
 $('campBtn').onclick = openCampaign;
+$('hostBtn').onclick = hostRoom;
+$('netStartBtn').onclick = hostStartOnline;
+$('joinBtn').onclick = () => joinRoom($('joinCode').value);
+$('joinCode').onkeydown = e => { if (e.key === 'Enter') joinRoom($('joinCode').value); };
+$('copyBtn').onclick = copyInvite;
+$('leaveBtn').onclick = () => { netReset(); netStatus('You left the room.'); };
 $('campBack').onclick = () => $('campaign').classList.remove('show');
 $('isleBack').onclick = () => $('isleCard').classList.remove('show');
 
@@ -3573,10 +3889,12 @@ frame();
     if (k === 'soldier') soldier = g; else prepAnimal(k, g);
   }))).then(() => {
     if (!game) spawnAnimals();
-    $('startBtn').disabled = false; $('startBtn').textContent = 'Start the Hunt ➜'; $('campBtn').disabled = false;
+    modelsReady = true; $('campBtn').disabled = false; $('joinBtn').disabled = false; $('hostBtn').disabled = false; syncStart();
+    const room = new URLSearchParams(location.search).get('room');
+    if (room && !game) { document.querySelector('#modeRow .choice[data-v="online"]').click(); $('joinCode').value = room.toUpperCase(); joinRoom(room); }
   }).catch(err => {
     console.error(err);
     $('loadErr').textContent = 'Could not load the 3D models in assets/. Open the game through a local web server, not as a file.';
   });
 }
-window.__TR = { get game() { return game; }, get world() { return world; }, camera, controls, startGame, humanRoll, setView, fpv, drone, performMove, pathTo, reachable, ambush, MG, tickers, animalsAct, animalAttack, useItem, newRound, applyWeather, setTide, ANIMALS, cam, cinematic, endCinematic, V3, startTurn, SFX, floatAt, sparkles, slowmo, skyWeather, TUT, LEVELS, get difficulty() { return difficulty; }, CAMP, ISLANDS, playIsland, openCampaign, endGame, bestTile, goalText };
+window.__TR = { get game() { return game; }, get world() { return world; }, camera, controls, startGame, humanRoll, setView, fpv, drone, performMove, pathTo, reachable, ambush, MG, tickers, animalsAct, animalAttack, useItem, newRound, applyWeather, setTide, ANIMALS, cam, cinematic, endCinematic, V3, startTurn, SFX, floatAt, sparkles, slowmo, skyWeather, TUT, LEVELS, get difficulty() { return difficulty; }, NET, snapshot, applySnap, hostRoom, joinRoom, CAMP, ISLANDS, playIsland, openCampaign, endGame, bestTile, goalText };

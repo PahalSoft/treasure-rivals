@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "$room.matches(/^[A-Z0-9]{5}$/)",
+        ".write": "$room.matches(/^[A-Z0-9]{5}$/)",
+        "h": { ".validate": "newData.isNumber()" },
+        "p": { "$id": { ".validate": "newData.isNumber() && $id.matches(/^[a-z0-9]{1,12}$/)" } },
+        "m": {
+          "$msg": {
+            ".validate": "newData.hasChildren(['f', 'd']) && newData.child('f').isString() && newData.child('d').isString() && newData.child('d').val().length < 20000"
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
