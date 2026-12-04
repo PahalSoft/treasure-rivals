@@ -2,7 +2,7 @@
 
 **Play now: https://treasure.pahalsoft.com**
 
-A 3D two-team treasure race for the browser. Two leaders, two crews of five, one buried treasure, set in the jungle or at the seashore.
+A 3D two-team treasure race for the browser. Two leaders, two crews of five, one buried treasure. Play in five worlds: jungle, seashore, 🌋 volcano (lava river, eruptions, lava panthers), ❄️ snowy pass (blizzards, snow leopards) or 🏜️ desert (sandstorms, cacti, desert lions).
 
 ## How to play
 
@@ -14,7 +14,7 @@ A 3D two-team treasure race for the browser. Two leaders, two crews of five, one
 - Open 📦 crates for gear: rope, medkit, machete, logs, torch, compass and traps.
 - Dig up the chest and carry it home to your camp ⛺. If the rival beats you in a fight, they steal it.
 
-**Adventure Campaign:** sail to 10 islands (fog, storms, endless night, tiger ridges, crocodile deltas, swamp fever, and a race against a volcano). Earn up to 3 ⭐ per island and unlock starting gear and a golden flag.
+**Adventure Campaign:** sail to 13 islands across five worlds (fog, storms, endless night, tiger ridges, crocodile deltas, swamp fever, and a race against a volcano, a frozen pass, scorching dunes and Mount Ember). Earn up to 3 ⭐ per island and unlock starting gear, a golden flag, a torch and a trap.
 
 Modes: vs computer (Easy / Normal / Hard), 2 players on one screen, or **🌐 Online**: one player creates a room and sends the 5-letter code (or invite link) to a friend on another device. Works with touch (drag, pinch, tap, swipe), mouse and keyboard.
 

@@ -31,6 +31,7 @@
     padding: 12px; cursor: pointer; text-align: center; }
   .choice.sel { border-color: #8a5a1b; background: rgba(255,255,255,.78); }
   .choice .big { font-size: 34px; }
+  #settingRow .choice { min-width: 130px; }
   label.field { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
   label.field input { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 2px solid #b08a4a; background: #fff8e6; }
   .how { background: rgba(255,255,255,.45); border-radius: 12px; padding: 10px 18px; font-size: 14px; line-height: 1.5; }
@@ -239,12 +240,15 @@
   <div id="startBox">
     <h1>🗺️ Treasure Rivals</h1>
     <p class="tag">Two leaders. Two crews of five. One buried treasure.</p>
-    <button id="campBtn" disabled><span class="big">🗺️⛵</span><span><b>Adventure Campaign</b><small>Sail to 10 islands, earn stars, unlock rewards</small></span></button>
+    <button id="campBtn" disabled><span class="big">🗺️⛵</span><span><b>Adventure Campaign</b><small>Sail to 13 islands in 5 worlds, earn stars, unlock rewards</small></span></button>
     <p class="or">or set up a quick game</p>
     <h3>Where is the treasure hidden?</h3>
     <div class="row" id="settingRow">
       <div class="choice sel" data-v="jungle"><div class="big">🌴🐅</div><b>The Jungle</b><br><small>Tigers, Crocodile River, Thunder Peaks, bandits</small></div>
       <div class="choice" data-v="seashore"><div class="big">🏝️🐊</div><b>The Seashore</b><br><small>Tides, piranhas, crocodiles, sea cliffs, pirates</small></div>
+      <div class="choice" data-v="volcano"><div class="big">🌋🔥</div><b>The Volcano</b><br><small>Lava river, eruptions, lava panthers</small></div>
+      <div class="choice" data-v="snow"><div class="big">🏔️❄️</div><b>The Snowy Pass</b><br><small>Blizzards, icy river, snow leopards</small></div>
+      <div class="choice" data-v="desert"><div class="big">🏜️🦁</div><b>The Desert</b><br><small>Sandstorms, quicksand, desert lions</small></div>
     </div>
     <h3>Who is playing?</h3>
     <div class="row" id="modeRow">
@@ -376,6 +380,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=26"></script>
+<script type="module" src="game.js?v=28"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Treasure Rivals 3D — two crews race through a lit 3D jungle / seashore to a buried treasure.
+// Treasure Rivals 3D — two crews race through 3D worlds (jungle, seashore, volcano, snow, desert) to a buried treasure.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -56,11 +56,68 @@ const CREW = [['Kofi', 'Mira', 'Dax', 'Lumi'], ['Ivo', 'Sana', 'Bram', 'Tula']];
 const ENEMIES = {
   jungle: [{ name: 'Jungle Bandits', hp: 7 }, { name: 'Poachers', hp: 6 }, { name: 'Smugglers', hp: 7 }, { name: 'Rogue Mercenaries', hp: 8 }],
   seashore: [{ name: 'Pirates', hp: 8 }, { name: 'Beach Bandits', hp: 6 }, { name: 'Smugglers', hp: 7 }, { name: 'Shipwreck Raiders', hp: 7 }],
+  volcano: [{ name: 'Fire Cultists', hp: 8 }, { name: 'Ash Bandits', hp: 7 }, { name: 'Obsidian Raiders', hp: 8 }, { name: 'Ember Smugglers', hp: 6 }],
+  snow: [{ name: 'Frost Raiders', hp: 7 }, { name: 'Yeti Hunters', hp: 8 }, { name: 'Ice Pirates', hp: 7 }, { name: 'Snow Bandits', hp: 6 }],
+  desert: [{ name: 'Sand Bandits', hp: 7 }, { name: 'Tomb Robbers', hp: 7 }, { name: 'Desert Raiders', hp: 8 }, { name: 'Camel Thieves', hp: 6 }],
 };
 const PLACES = {
   jungle: { river: 'Crocodile River', mount: 'Thunder Peaks', landmark: 'the giant Banyan Tree' },
   seashore: { river: 'Lagoon Channel', mount: 'Sea Cliffs', landmark: 'the Twin Palms' },
+  volcano: { river: 'Lava River', mount: 'Ash Peaks', landmark: 'the Skull Rock' },
+  snow: { river: 'Icewater River', mount: 'Frost Peaks', landmark: 'the Great Pine' },
+  desert: { river: 'Oasis Canal', mount: 'Red Mesas', landmark: 'the Old Obelisk' },
 };
+// Everything that makes each place look, sound and play differently
+const WORLDS = {
+  jungle: {
+    label: '🌴 Jungle', title: 'the jungle', jg: 0.4, quick: 2, tree: 'jungle', outside: 0.6, fog: 0xb4c8c4, far: 0x223d18, water: 0x1d4a3c,
+    rock: [0.40, 0.38, 0.34], bed: [0.28, 0.25, 0.17], rockL: 0.45, grass: { n: 90, h: 0.2, s: 0.5, l: 0.45 }, sky: [0x2f6fd0, 0x8fbfe8],
+    storm: { name: '🌧️ Rain', fx: 'rain', fog: 0x7d8c92, near: 25, far: 100, sky: [0x4f5960, 0x7b868c], thunder: true, msg: ['🌧️ A tropical storm rolls in: wet rock and a wild river!', '🌧️ Storm!'] },
+    beasts: { tiger: { name: 'Tiger', icon: '🐅', body: 0xe8781e, stripe: 0x0a0605, amt: 1, glow: 0x000000 }, croc: { name: 'Crocodile', icon: '🐊', skin: 0x5f8a3a, glow: 0x000000 } },
+    paper: { water: ['#a6bcae', '#b4c8b8'], trees: ['#6f8446', '#7f9250'] },
+    intro: '🐅 Tigers prowl and 🐊 crocodiles lurk in the water. Open 📦 crates for useful gear.',
+    raft: ['🛶 Raft the {river}!', 'Logs, crates and crocodiles float down the river straight towards you!'],
+  },
+  seashore: {
+    label: '🏝️ Seashore', title: 'the seashore', jg: 0.25, quick: 2, tree: 'palm', outside: 0.6, fog: 0xc4d8e2, far: 0x223d18, water: 0x0c5a78,
+    rock: [0.62, 0.52, 0.42], bed: [0.28, 0.25, 0.17], rockL: 0.5, grass: { n: 55, h: 0.2, s: 0.5, l: 0.55 }, sky: [0x2f6fd0, 0x8fbfe8],
+    storm: { name: '🌧️ Rain', fx: 'rain', fog: 0x7d8c92, near: 25, far: 100, sky: [0x4f5960, 0x7b868c], thunder: true, msg: ['🌧️ A tropical storm rolls in: wet rock and a wild river!', '🌧️ Storm!'] },
+    beasts: { tiger: { name: 'Tiger', icon: '🐅', body: 0xe8781e, stripe: 0x0a0605, amt: 1, glow: 0x000000 }, croc: { name: 'Crocodile', icon: '🐊', skin: 0x5f8a3a, glow: 0x000000 } },
+    paper: { water: ['#a6bcae', '#b4c8b8'], trees: ['#6f8446', '#7f9250'] },
+    intro: '🐅 Tigers prowl and 🐊 crocodiles lurk in the water. Open 📦 crates for useful gear.',
+    raft: ['🛶 Raft the {river}!', 'Logs, crocodiles and leaping piranhas float down the river towards you!'],
+  },
+  volcano: {
+    label: '🌋 Volcano', title: 'the volcano', jg: 0.3, quick: 2, tree: 'dead', outside: 0.25, fog: 0x8a6f66, far: 0x2a2220, water: 0xff5a10,
+    rock: [0.17, 0.16, 0.16], bed: [0.12, 0.08, 0.06], rockL: 0.2, grass: { n: 14, h: 0.06, s: 0.25, l: 0.25 }, sky: [0x5a3a3e, 0xb0755a],
+    storm: { name: '🌋 Ash storm', fx: 'ash', fog: 0x4a3f3c, near: 18, far: 85, sky: [0x2e2626, 0x5a4a46], thunder: true, msg: ['🌋 Ash rains from the sky: the lava river runs wild!', '🌋 Ash storm!'] },
+    beasts: { tiger: { name: 'Lava Panther', icon: '🐆', body: 0x1e1716, stripe: 0xff6a10, amt: 1, glow: 0xff4a00 }, croc: { name: 'Fire Salamander', icon: '🦎', skin: 0xc8401a, glow: 0x5a1400 } },
+    paper: { water: ['#e0843a', '#f2a65a'], trees: ['#6e5a4a', '#857060'] },
+    intro: '🐆 Lava panthers prowl and 🦎 fire salamanders swim in the lava. The volcano erupts every few rounds!',
+    raft: ['🔥 Ride the stone raft down the {river}!', 'Burning rocks, crates and fire salamanders drift down the lava straight towards you!'],
+  },
+  snow: {
+    label: '🏔️ Snowy Pass', title: 'the snowy pass', jg: 0.35, quick: 1, tree: 'pine', outside: 0.5, fog: 0xd6e0ea, far: 0xdfe6ee, water: 0x3d6f86,
+    rock: [0.50, 0.53, 0.58], bed: [0.30, 0.34, 0.38], rockL: 0.55, grass: { n: 0, h: 0.3, s: 0.1, l: 0.9 }, sky: [0x4f86d8, 0xcfe0ee],
+    storm: { name: '❄️ Blizzard', fx: 'snow', fog: 0xdfe6ee, near: 8, far: 60, sky: [0x9aa7b2, 0xc9d3dc], slow: true, msg: ['❄️ A blizzard howls over the pass: everyone moves 1 step less!', '❄️ Blizzard!'] },
+    beasts: { tiger: { name: 'Snow Leopard', icon: '🐆', body: 0xe9e6df, stripe: 0x4a4a50, amt: 0.85, glow: 0x000000 }, croc: { name: 'Ice Croc', icon: '🐊', skin: 0x8aa3b0, glow: 0x000000 } },
+    paper: { water: ['#bcd3e0', '#d4e4ee'], trees: ['#3f6a4a', '#527a5a'] },
+    intro: '🐆 Snow leopards hunt in the pines and 🐊 ice crocs lurk in the freezing river. Watch out for blizzards!',
+    raft: ['🧊 Raft the {river}!', 'Ice blocks, crates and ice crocs float down the freezing river towards you!'],
+  },
+  desert: {
+    label: '🏜️ Desert', title: 'the desert', jg: 0.25, quick: 4, tree: 'cactus', outside: 0.15, fog: 0xe2cfa6, far: 0xc9a36a, water: 0x1a8a86,
+    rock: [0.66, 0.42, 0.27], bed: [0.42, 0.34, 0.22], rockL: 0.55, grass: { n: 22, h: 0.12, s: 0.45, l: 0.55 }, sky: [0x3c7fd6, 0xd8c9a0],
+    storm: { name: '🌪️ Sandstorm', fx: 'sand', fog: 0xc8a66a, near: 10, far: 70, sky: [0xb08a5a, 0xd0b080], slow: true, msg: ['🌪️ A sandstorm sweeps the dunes: everyone moves 1 step less!', '🌪️ Sandstorm!'] },
+    beasts: { tiger: { name: 'Desert Lion', icon: '🦁', body: 0xc89a5a, stripe: 0xc89a5a, amt: 0, glow: 0x000000 }, croc: { name: 'Nile Croc', icon: '🐊', skin: 0x7a7a42, glow: 0x000000 } },
+    paper: { water: ['#8fc4b8', '#a8d4c8'], trees: ['#7a8a4a', '#8a9a5a'] },
+    intro: '🦁 Desert lions roam the dunes and 🐊 crocs guard the oasis. Beware the quicksand!',
+    raft: ['🛶 Raft the {river}!', 'Logs, crates and crocodiles float down the oasis canal towards you!'],
+  },
+};
+const WD = () => WORLDS[world ? world.setting : setting];
+const _emoji = {};
+const emojiMat = e => _emoji[e] || (_emoji[e] = new THREE.SpriteMaterial({ map: emojiTex(e), transparent: true, depthTest: false }));
 const TEAM_COLORS = [0xe0473c, 0x3b7be0];
 
 let setting = 'jungle', mode = 'ai';
@@ -157,11 +214,22 @@ const SFX = (() => {
       s.connect(fl); fl.connect(gg); gg.connect(g); s.start(); nodes.push(s);
       return gg;
     };
+    const gusty = (f, q, v, rate, depth) => {
+      const wv = bed('bandpass', f, q, v);
+      const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = rate; lg.gain.value = depth; l.connect(lg); lg.connect(wv.gain); l.start(); nodes.push(l);
+    };
     if (setting === 'seashore') {
       const wv = bed('lowpass', 700, 0.7, 0.5);
       const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 0.12; lg.gain.value = 0.35; l.connect(lg); lg.connect(wv.gain); l.start(); nodes.push(l);
-    } else bed('bandpass', 1800, 0.4, 0.12);
-    if (weather === 'rain') bed('highpass', 1400, 0.5, 0.5);
+    } else if (setting === 'volcano') { bed('lowpass', 110, 0.8, 0.9); gusty(500, 0.6, 0.12, 0.09, 0.08); }
+    else if (setting === 'snow') gusty(650, 0.5, 0.3, 0.11, 0.25);
+    else if (setting === 'desert') gusty(900, 0.4, 0.14, 0.07, 0.12);
+    else bed('bandpass', 1800, 0.4, 0.12);
+    if (weather === 'rain') {
+      if (setting === 'snow') gusty(420, 0.5, 0.6, 0.2, 0.4);
+      else if (setting === 'desert') gusty(1100, 0.4, 0.5, 0.15, 0.35);
+      else bed('highpass', 1400, 0.5, setting === 'volcano' ? 0.2 : 0.5);
+    }
     if (weather === 'night') {
       const o = ctx.createOscillator(), og = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
       o.frequency.value = 4600; og.gain.value = 0.012; l.frequency.value = 28; lg.gain.value = 0.012;
@@ -171,7 +239,7 @@ const SFX = (() => {
     const birds = () => {
       if (!amb || muted) { birdTimer = setTimeout(birds, 3000); return; }
       if (weather === 'night') { if (Math.random() < 0.4) play('owl'); }
-      else if (weather !== 'rain') {
+      else if (weather !== 'rain' && (setting === 'jungle' || setting === 'seashore' || (setting === 'desert' && Math.random() < 0.25))) {
         const f = setting === 'seashore' ? 1400 + Math.random() * 600 : 2200 + Math.random() * 1500;
         const n = 2 + rand(3);
         for (let i = 0; i < n; i++) tone({ f0: f, f1: f * (1.2 + Math.random() * 0.4), dur: 0.09, v: 0.05, delay: i * 0.13, out: ambBus });
@@ -205,7 +273,7 @@ function genMap(st) {
   for (let y = 0; y < H; y++) for (let x = 0; x < C; x++) {
     const r = Math.random();
     if (shore) m[y][x] = y >= H - 6 ? (r < 0.15 ? JG : SD) : (r < 0.25 ? JG : GR);
-    else m[y][x] = r < 0.4 ? JG : GR;
+    else m[y][x] = r < WORLDS[st].jg ? JG : GR;
   }
   let rx = 2 + rand(2), mx = 6 + rand(2);
   for (let y = 0; y < H; y++) {
@@ -249,7 +317,7 @@ function genMap(st) {
   shrines.forEach(p => { m[p.y][p.x] = GR; });
   const crates = [], quicksand = [];
   for (let i = 0; i < isleRule('crates', 3); i++) { const p = place([1, 2, 3, 4, 5, 6, 7, 8, 9]); if (p) crates.push(p); }
-  for (let i = 0; i < 2; i++) { const p = place([1, 4, 5, 8, 9], y => m[y] && true); if (p && m[p.y][p.x] !== JG) quicksand.push(p); }
+  for (let i = 0; i < WORLDS[st].quick; i++) { const p = place([1, 4, 5, 8, 9], y => m[y] && true); if (p && m[p.y][p.x] !== JG) quicksand.push(p); }
   const bridges = new Set();
   for (const r of brRows) for (let x = 0; x < C; x++) if (m[r][x] === RV) { bridges.add(K(x, r)); bridges.add(K(W - 1 - x, r)); }
   const off = () => rand(5) - 2, off1 = () => rand(3) - 1;
@@ -352,6 +420,7 @@ const farGround = new THREE.Group();
 }
 scene.add(farGround);
 
+
 function placeHud() {
   // keep the goal hint and the side panel just below the top bar, however many rows the bar wraps onto
   const top = document.getElementById('top'); if (!top || !top.offsetParent) return;
@@ -437,6 +506,12 @@ const MAT = {
   rock: new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95, flatShading: true }),
   wood: new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.85 }),
   coconut: new THREE.MeshStandardMaterial({ color: 0x5a3c1c, roughness: 0.8 }),
+  pine: new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }),
+  cactus: new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 0.8 }),
+  ember: new THREE.MeshStandardMaterial({ color: 0x2a1a14, emissive: 0xff4a10, emissiveIntensity: 0.9, roughness: 0.9, flatShading: true }),
+  basalt: new THREE.MeshStandardMaterial({ color: 0x2a2424, emissive: 0x401000, roughness: 0.9, flatShading: true }),
+  ice: new THREE.MeshStandardMaterial({ color: 0xcfeaf5, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.9 }),
+  stone: new THREE.MeshStandardMaterial({ color: 0xc9a77a, roughness: 0.95, flatShading: true }),
 };
 const leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTex, alphaTest: 0.45 });
 const frondDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: frondTex, alphaTest: 0.4 });
@@ -451,12 +526,69 @@ grassMat.onBeforeCompile = sh => {
     transformed.z += cos(uTime * 1.3 + wp0.x * 0.3) * 0.06 * hh;`);
 };
 
+// Lava (volcano world): a glowing, slowly flowing plane that replaces the water
+const lavaTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#d23a06'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) {
+    const x = R0() * w, y = R0() * h, r = 4 + R0() * 22;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    const hot = R0() < 0.5;
+    gr.addColorStop(0, hot ? 'rgba(255,214,90,.9)' : 'rgba(60,14,6,.75)'); gr.addColorStop(1, hot ? 'rgba(255,140,20,0)' : 'rgba(40,10,4,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+}, true);
+lavaTex.repeat.set(60, 60);
+const lava = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
+  new THREE.MeshStandardMaterial({ color: 0x3a0c02, emissive: 0xffffff, emissiveMap: lavaTex, emissiveIntensity: 1.1, roughness: 0.6 }));
+lava.position.y = WATER_Y; lava.visible = false; scene.add(lava);
+// a smoking volcano on the horizon
+const VOLC = { x: -55, z: -185, top: 50 };
+const volcanoFx = new THREE.Group(); volcanoFx.visible = false; scene.add(volcanoFx);
+{
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(10, 60, 50, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0x3e2e2c, roughness: 1, flatShading: true, fog: false }));
+  const p = cone.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); const k = 1 + Math.sin(a * 5) * 0.06 + Math.sin(a * 13) * 0.03; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+  cone.geometry.computeVertexNormals();
+  cone.position.set(VOLC.x, VOLC.top - 25, VOLC.z); volcanoFx.add(cone);
+  const crater = new THREE.Mesh(new THREE.CircleGeometry(10, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff6a10, fog: false }));
+  crater.position.set(VOLC.x, VOLC.top - 0.2, VOLC.z); volcanoFx.add(crater);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexEarly(), color: 0xff7a20, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+  halo.position.set(VOLC.x, VOLC.top + 3, VOLC.z); halo.scale.set(46, 26, 1); volcanoFx.add(halo); volcanoFx.userData.halo = halo;
+  const glow = new THREE.PointLight(0xff4a10, 60, 160, 1.4); glow.position.set(VOLC.x, VOLC.top + 6, VOLC.z + 10); volcanoFx.add(glow);
+  volcanoFx.userData.smoke = [];
+  for (let i = 0; i < 14; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexEarly(), color: 0x4a3c3a, transparent: true, depthWrite: false, opacity: 0.7, fog: false }));
+    sp.userData.t = i / 14; volcanoFx.add(sp); volcanoFx.userData.smoke.push(sp);
+  }
+}
+function cloudTexEarly() {
+  return cloudTexEarly.t || (cloudTexEarly.t = canvasTex(128, 128, (g, w) => {
+    const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w);
+  }));
+}
+function updateWorldFx(dt) {
+  if (!volcanoFx.visible) return;
+  lavaTex.offset.x += dt * 0.012; lavaTex.offset.y += dt * 0.006;
+  lava.material.emissiveIntensity = 1.05 + Math.sin(performance.now() / 600) * 0.12;
+  volcanoFx.userData.halo.material.opacity = 0.55 + Math.sin(performance.now() / 400) * 0.15;
+  for (const sp of volcanoFx.userData.smoke) {
+    sp.userData.t = (sp.userData.t + dt * 0.035) % 1;
+    const t = sp.userData.t;
+    sp.position.set(VOLC.x + Math.sin(t * 5 + sp.id) * 5 + t * 40, VOLC.top + 4 + t * 70, VOLC.z + t * 12);
+    sp.scale.setScalar(14 + t * 55);
+    sp.material.opacity = 0.75 * (1 - t);
+  }
+}
+
 // Geometries
 const GEO = {
   leaf: new THREE.PlaneGeometry(1, 1),
   trunk: new THREE.CylinderGeometry(0.07, 0.16, 1, 8, 1).translate(0, 0.5, 0),
   palmSeg: new THREE.CylinderGeometry(0.1, 0.12, 1, 8, 1).translate(0, 0.5, 0),
   coconut: new THREE.SphereGeometry(0.09, 8, 6),
+  cone: new THREE.ConeGeometry(1, 1.5, 8).translate(0, 0.75, 0),
+  cact: new THREE.CylinderGeometry(0.16, 0.18, 1, 9).translate(0, 0.5, 0),
 };
 { // drooping palm frond: length along +X
   const g = new THREE.PlaneGeometry(2.6, 0.75, 12, 1).rotateX(-Math.PI / 2).translate(1.3, 0, 0);
@@ -491,6 +623,9 @@ const BASE_H = { [GR]: 0.32, [JG]: 0.42, [SD]: 0.08, [RV]: -1.15, [SEA]: -1.9, [
 const PALETTE = {
   jungle: { [GR]: [0.30, 0.42, 0.13], [JG]: [0.21, 0.28, 0.10], [SD]: [0.62, 0.55, 0.36], [RV]: [0.30, 0.26, 0.16], [SEA]: [0.5, 0.45, 0.32], [MT]: [0.44, 0.41, 0.37] },
   seashore: { [GR]: [0.42, 0.52, 0.20], [JG]: [0.55, 0.52, 0.30], [SD]: [0.86, 0.77, 0.55], [RV]: [0.55, 0.50, 0.36], [SEA]: [0.80, 0.72, 0.52], [MT]: [0.60, 0.50, 0.40] },
+  volcano: { [GR]: [0.27, 0.23, 0.21], [JG]: [0.21, 0.17, 0.15], [SD]: [0.36, 0.31, 0.28], [RV]: [0.14, 0.09, 0.07], [SEA]: [0.2, 0.15, 0.12], [MT]: [0.22, 0.2, 0.2] },
+  snow: { [GR]: [0.86, 0.89, 0.93], [JG]: [0.74, 0.79, 0.84], [SD]: [0.8, 0.83, 0.87], [RV]: [0.5, 0.56, 0.62], [SEA]: [0.6, 0.65, 0.7], [MT]: [0.66, 0.68, 0.73] },
+  desert: { [GR]: [0.82, 0.65, 0.41], [JG]: [0.7, 0.56, 0.34], [SD]: [0.88, 0.74, 0.5], [RV]: [0.58, 0.48, 0.33], [SEA]: [0.7, 0.6, 0.42], [MT]: [0.72, 0.45, 0.28] },
 };
 function typeAt(tx, ty) { return world.map[clamp(ty, 0, H - 1)][clamp(tx, 0, W - 1)]; }
 function sampleTerrain(x, z, wantColor) {
@@ -528,8 +663,7 @@ function buildTerrain(group) {
   for (let i = 0; i < p.count; i++) { const s = sampleTerrain(p.getX(i), p.getZ(i), true); p.setY(i, s.h); samples.push(s); }
   geo.computeVertexNormals();
   const n = geo.attributes.normal, col = new THREE.Color();
-  const rock = world.setting === 'jungle' ? [0.40, 0.38, 0.34] : [0.62, 0.52, 0.42];
-  const bed = [0.28, 0.25, 0.17];
+  const rock = WD().rock, bed = WD().bed;
   for (let i = 0; i < p.count; i++) {
     const s = samples[i]; let [r, g, b] = s.c;
     const slope = smooth(0.92, 0.7, n.getY(i));
@@ -620,9 +754,41 @@ function fern(S, x, z, s) {
   }
 }
 
-const TREE_PARTS = ['trunks', 'leaves', 'palmSegs', 'fronds', 'coconuts'];
+function pineTree0(S, x, z, s) {
+  const y = heightAt(x, z) - 0.1, hgt = (2.6 + rng() * 1.4) * s;
+  S.trunks.push({ m: M4(new V3(x, y, z), randQ(0.05, 0.05), new V3(s * 0.8, hgt * 0.35, s * 0.8)) });
+  const frost = rng() < 0.6;
+  for (let i = 0; i < 4; i++) {
+    const t = i / 4, r = (1 - t * 0.72) * 0.95 * s, ch = hgt * (0.42 - t * 0.06);
+    S.pines.push({ m: M4(new V3(x, y + hgt * 0.22 + t * hgt * 0.62, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * 6, 0)), new V3(r, ch / 1.5, r)),
+      c: new THREE.Color().setHSL(0.38 + rng() * 0.04, 0.35, frost && i === 3 ? 0.82 : 0.17 + rng() * 0.06 + (frost ? 0.04 : 0)) });
+  }
+}
+function cactus0(S, x, z, s) {
+  const y = heightAt(x, z) - 0.05, hgt = (1.4 + rng() * 1.1) * s;
+  const col = () => new THREE.Color().setHSL(0.27 + rng() * 0.04, 0.38, 0.3 + rng() * 0.06);
+  S.cacti.push({ m: M4(new V3(x, y, z), randQ(0.06, 0.06), new V3(s, hgt, s)), c: col() });
+  for (let k = 0; k < 1 + rand(2); k++) {
+    const side = k ? -1 : 1, a = rng() * 6.28, ah = hgt * (0.35 + rng() * 0.25), out = 0.32 * s;
+    const dx = Math.cos(a) * side, dz = Math.sin(a) * side;
+    const elbow = new V3(x + dx * out * 0.2, y + ah, z + dz * out * 0.2);
+    S.cacti.push({ m: M4(elbow, new THREE.Quaternion().setFromUnitVectors(UP, new V3(dx, 0.35, dz).normalize()), new V3(s * 0.7, out * 1.4, s * 0.7)), c: col() });
+    S.cacti.push({ m: M4(new V3(x + dx * out * 1.25, y + ah + out * 0.3, z + dz * out * 1.25), new THREE.Quaternion(), new V3(s * 0.65, hgt * 0.38, s * 0.65)), c: col() });
+  }
+}
+function deadTree0(S, x, z, s) {
+  const base = new V3(x, heightAt(x, z) - 0.1, z), hgt = (1.8 + rng() * 1.3) * s, q = randQ(0.3, 0.3);
+  const char = () => new THREE.Color().setHSL(0.05, 0.15, 0.12 + rng() * 0.08);
+  S.trunks.push({ m: M4(base, q, new V3(s * 1.2, hgt, s * 1.2)), c: char() });
+  for (let i = 0; i < 3; i++) {
+    const p = new V3(0, hgt * (0.45 + i * 0.17), 0).applyQuaternion(q).add(base);
+    const bq = new THREE.Quaternion().setFromEuler(new THREE.Euler((rng() - 0.5) * 1.8, rng() * 6.28, 0.7 + rng() * 0.6));
+    S.trunks.push({ m: M4(p, bq, new V3(s * 0.55, hgt * (0.35 - i * 0.06), s * 0.55)), c: char() });
+  }
+}
+const TREE_PARTS = ['trunks', 'leaves', 'palmSegs', 'fronds', 'coconuts', 'pines', 'cacti'];
 function buildScenery(group) {
-  const S = { trunks: [], leaves: [], palmSegs: [], fronds: [], coconuts: [], ferns: [], grass: [], rocks: [] };
+  const S = { trunks: [], leaves: [], palmSegs: [], fronds: [], coconuts: [], pines: [], cacti: [], ferns: [], grass: [], rocks: [], embers: [] };
   // remember which instances belong to which tree, so a tree can be hidden when it blocks the camera
   world.trees = [];
   const tagged = fn => (S2, x, z, sc) => {
@@ -633,7 +799,8 @@ function buildScenery(group) {
     world.trees.push(tree);
   };
   const jungleTree = tagged(jungleTree0), palmTree = tagged(palmTree0);
-  const jungle = world.setting === 'jungle';
+  const W0 = WD(), jungle = world.setting === 'jungle', inland = world.setting !== 'seashore';
+  const plant = { jungle: jungleTree, palm: palmTree, pine: tagged(pineTree0), cactus: tagged(cactus0), dead: tagged(deadTree0) }[W0.tree];
   const T = world.treasure, L = world.landmark;
   const reserved = (tx, ty) => (tx === T.x && ty === T.y) || (tx === L.x && ty === L.y) ||
     world.starts.some(s => s.x === tx && s.y === ty);
@@ -647,24 +814,27 @@ function buildScenery(group) {
       if (h < 0.15) continue;
     }
     if (inside && reserved(tx, ty)) continue;
-    const isJ = t === JG || (!inside && jungle && t === GR);
+    const isJ = t === JG || (!inside && inland && t === GR);
     if (isJ) {
       // inside the board keep trees sparse so crews, animals and paths stay visible
-      const n = inside ? (rng() < 0.35 ? 1 : 0) : (rng() < 0.6 ? 1 : 0);
+      const n = inside ? (rng() < 0.35 ? 1 : 0) : (rng() < W0.outside ? 1 : 0);
       for (let i = 0; i < n; i++) {
         const x = c.x + (inside ? off() : (rng() - 0.5) * 1.8), z = c.z + (inside ? off() : (rng() - 0.5) * 1.8);
-        if (jungle) jungleTree(S, x, z, inside ? 0.75 + rng() * 0.25 : 0.85 + rng() * 0.45);
-        else palmTree(S, x, z, inside ? 0.75 + rng() * 0.2 : 0.85 + rng() * 0.35);
+        plant(S, x, z, inside ? 0.75 + rng() * 0.25 : 0.85 + rng() * (jungle ? 0.45 : 0.35));
       }
       if (jungle) for (let i = 0; i < (inside ? 1 : 2); i++) fern(S, c.x + off() * 1.1, c.z + off() * 1.1, inside ? 0.45 + rng() * 0.25 : 0.8 + rng() * 0.6);
     }
     if (t === GR && (inside || Math.abs(tx - W / 2) < W / 2 + 2)) {
-      const n = jungle ? 90 : 55;
-      for (let i = 0; i < n; i++) {
+      const G = W0.grass;
+      for (let i = 0; i < G.n; i++) {
         const x = c.x + (rng() - 0.5) * TS, z = c.z + (rng() - 0.5) * TS;
         const hs = 0.16 + rng() * 0.18;
         S.grass.push({ m: M4(new V3(x, heightAt(x, z) - 0.02, z), randQ(0.5, 0.5), new V3(0.7, hs, 0.7)),
-          c: new THREE.Color().setHSL(0.2 + rng() * 0.08, 0.5, jungle ? 0.45 + rng() * 0.2 : 0.55 + rng() * 0.2) });
+          c: new THREE.Color().setHSL(G.h + rng() * 0.08, G.s, G.l + rng() * 0.2) });
+      }
+      if (world.setting === 'volcano' && inside && rng() < 0.18) {
+        const x = c.x + off(), z = c.z + off(), sc = 0.12 + rng() * 0.16;
+        S.embers.push({ m: M4(new V3(x, heightAt(x, z) - 0.04, z), randQ(1, 1), new V3(sc, sc, sc)) });
       }
       if (rng() < 0.05 && jungle) fern(S, c.x + off() * 0.8, c.z + off() * 0.8, 0.55);
     }
@@ -673,17 +843,19 @@ function buildScenery(group) {
       for (let i = 0; i < 3; i++) {
         const x = c.x + (rng() - 0.5) * 1.8, z = c.z + (rng() - 0.5) * 1.8, s = 0.25 + rng() * 0.55;
         S.rocks.push({ m: M4(new V3(x, heightAt(x, z) - s * 0.2, z), randQ(1, 1), new V3(s, s, s)),
-          c: new THREE.Color().setHSL(0.08, 0.1, 0.45 + rng() * 0.15) });
+          c: new THREE.Color().setHSL(0.08, 0.1, W0.rockL + rng() * 0.15) });
       }
     } else if (inside && t !== RV && t !== SEA && rng() < 0.12) {
       const x = c.x + off(), z = c.z + off(), s = 0.12 + rng() * 0.2;
-      S.rocks.push({ m: M4(new V3(x, heightAt(x, z) - 0.03, z), randQ(1, 1), new V3(s, s, s)), c: new THREE.Color().setHSL(0.08, 0.08, 0.5) });
+      S.rocks.push({ m: M4(new V3(x, heightAt(x, z) - 0.03, z), randQ(1, 1), new V3(s, s, s)), c: new THREE.Color().setHSL(0.08, 0.08, W0.rockL + 0.05) });
     }
   }
   // Landmark beside the treasure
   const lc = tileCenter(L.x, L.y);
   if (jungle) jungleTree(S, lc.x, lc.z, 1.45);
-  else { palmTree(S, lc.x - 0.5, lc.z, 1.2); palmTree(S, lc.x + 0.5, lc.z - 0.2, 1.3); }
+  else if (world.setting === 'seashore') { palmTree(S, lc.x - 0.5, lc.z, 1.2); palmTree(S, lc.x + 0.5, lc.z - 0.2, 1.3); }
+  else if (world.setting === 'snow') plant(S, lc.x, lc.z, 1.7);
+  else buildLandmark(group, lc);
 
   const tm = [
     [addInstanced(group, GEO.trunk, MAT.bark, S.trunks), S.trunks],
@@ -691,12 +863,33 @@ function buildScenery(group) {
     [addInstanced(group, GEO.palmSeg, MAT.palm, S.palmSegs), S.palmSegs],
     [addInstanced(group, GEO.frond, MAT.frond, S.fronds, { depth: frondDepth }), S.fronds],
     [addInstanced(group, GEO.coconut, MAT.coconut, S.coconuts), S.coconuts],
+    [addInstanced(group, GEO.cone, MAT.pine, S.pines), S.pines],
+    [addInstanced(group, GEO.cact, MAT.cactus, S.cacti), S.cacti],
   ];
   world.treeMeshes = tm.filter(([m]) => m).map(([mesh, list]) => ({ mesh, list }));
   world.treeTimer = 0;
   addInstanced(group, GEO.frond, MAT.frond, S.ferns, { depth: frondDepth });
   addInstanced(group, GEO.blade, grassMat, S.grass, { cast: false });
   addInstanced(group, GEO.rock, MAT.rock, S.rocks);
+  addInstanced(group, GEO.rock, MAT.ember, S.embers, { cast: false });
+}
+// landmarks that are not trees: the Skull Rock (volcano) and the Old Obelisk (desert)
+function buildLandmark(group, lc) {
+  const y = heightAt(lc.x, lc.z), g = new THREE.Group();
+  if (world.setting === 'volcano') {
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 10), MAT.basalt); skull.scale.set(1, 0.9, 0.95); skull.position.y = 0.75; g.add(skull);
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.35, 0.6), MAT.basalt); jaw.position.set(0, 0.2, 0.25); g.add(jaw);
+    for (const sx of [-0.27, 0.27]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff6a10 })); eye.position.set(sx, 0.85, 0.62); g.add(eye);
+    }
+    const L = new THREE.PointLight(0xff5a10, 2, 4, 2); L.position.set(0, 0.9, 1); g.add(L);
+  } else {
+    const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 2.6, 4), MAT.stone); ob.position.y = 1.3; ob.rotation.y = Math.PI / 4; g.add(ob);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.4, 4), new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.9, roughness: 0.3 })); tip.position.y = 2.8; tip.rotation.y = Math.PI / 4; g.add(tip);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.25, 0.9), MAT.stone); base.position.y = 0.1; g.add(base);
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.position.set(lc.x, y - 0.05, lc.z); group.add(g);
 }
 
 function buildCamp(group, team) {
@@ -764,7 +957,7 @@ function buildWorld(gen, st, wseed) {
   buildTreasure(world.group);
   world.fields = {};
   world.flooded = false; world.tideTarget = WATER_Y;
-  world.fogColor = st === 'jungle' ? 0xb4c8c4 : 0xc4d8e2;
+  world.fogColor = WORLDS[st].fog;
   world.flood = new Set();
   if (st === 'seashore') for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const special = (x === world.treasure.x && y === world.treasure.y) || world.shrines.some(p => p.x === x && p.y === y) || world.starts.some(p => p.x === x && p.y === y);
@@ -774,8 +967,12 @@ function buildWorld(gen, st, wseed) {
   buildFeatures(world.group);
   water.position.y = WATER_Y;
   world.hl = new THREE.Group(); world.group.add(world.hl);
-  water.material.uniforms.waterColor.value.set(st === 'jungle' ? 0x1d4a3c : 0x0c5a78);
-  farGround.visible = st === 'jungle';
+  water.material.uniforms.waterColor.value.set(WORLDS[st].water);
+  const volc = st === 'volcano';
+  water.visible = !volc; lava.visible = volc; volcanoFx.visible = volc;
+  farGround.visible = st !== 'seashore';
+  farGround.children[0].material.color.set(WORLDS[st].far);
+  tintAnimals();
   scene.fog.color.set(world.fogColor);
   spawnAnimals();
 }
@@ -984,7 +1181,42 @@ const rain = (() => {
   ln.frustumCulled = false; ln.visible = false; scene.add(ln);
   return ln;
 })();
+// snow, sand and ash: drifting specks around the camera target
+const FLAKE = {
+  snow: { c: 0xffffff, size: 0.12, fall: 2.4, wind: 0.9, wob: 0.8, op: 0.95 },
+  sand: { c: 0xd9b27a, size: 0.08, fall: 0.7, wind: 10, wob: 0.3, op: 0.75 },
+  ash: { c: 0x3a3232, size: 0.1, fall: 1.5, wind: 1.3, wob: 0.5, op: 0.85 },
+};
+const flakes = (() => {
+  const N = 2400, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) pos.set([(Math.random() - 0.5) * 50, Math.random() * 18, (Math.random() - 0.5) * 50], i * 3);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.1, transparent: true, depthWrite: false }));
+  pts.frustumCulled = false; pts.visible = false; scene.add(pts);
+  return pts;
+})();
+function setFlakes(kind) {
+  flakes.visible = !!kind;
+  if (!kind) return;
+  const f = FLAKE[kind]; flakes.userData.kind = kind;
+  flakes.material.color.set(f.c); flakes.material.size = f.size; flakes.material.opacity = f.op;
+}
+function updateFlakes(dt) {
+  if (!flakes.visible) return;
+  const f = FLAKE[flakes.userData.kind], p = flakes.geometry.attributes.position.array, t = performance.now() / 1000;
+  for (let i = 0; i < p.length; i += 3) {
+    const k = 0.7 + (i % 21) / 30;
+    p[i + 1] -= f.fall * k * dt;
+    p[i] += (f.wind * k + Math.sin(t * 1.3 + i) * f.wob) * dt;
+    p[i + 2] += Math.cos(t * 1.1 + i * 0.7) * f.wob * 0.5 * dt;
+    if (p[i + 1] < 0) p[i + 1] += 18;
+    if (p[i] > 25) p[i] -= 50; else if (p[i] < -25) p[i] += 50;
+  }
+  flakes.geometry.attributes.position.needsUpdate = true;
+  flakes.position.set(controls.target.x, controls.target.y - 3, controls.target.z);
+}
 function updateRain(dt) {
+  updateFlakes(dt);
   if (!rain.visible) return;
   const p = rain.geometry.attributes.position.array;
   for (let i = 0; i < p.length; i += 6) {
@@ -1004,15 +1236,17 @@ function applyWeather(w) {
   sun.color.set(night ? 0x8aa4ff : 0xfff0d8);
   hemi.intensity = night ? 0.3 : wet ? 0.45 : 0.6;
   renderer.toneMappingExposure = night ? 1.05 : 0.7;
-  scene.fog.color.set(night ? 0x0a1220 : wet ? 0x7d8c92 : (world ? world.fogColor : 0xb4c8c4));
+  const W0 = WD(), S0 = W0.storm;
+  scene.fog.color.set(night ? 0x0a1220 : wet ? S0.fog : (world ? world.fogColor : 0xb4c8c4));
   const fogK = isleRule('fog', 1);
-  scene.fog.near = (night ? 18 : wet ? 25 : 55) * fogK * fogK;
-  scene.fog.far = (night ? 85 : wet ? 100 : 160) * fogK;
-  rain.visible = wet;
+  scene.fog.near = (night ? 18 : wet ? S0.near : 55) * fogK * fogK;
+  scene.fog.far = (night ? 85 : wet ? S0.far : world && world.setting === 'volcano' ? 190 : 160) * fogK;
+  rain.visible = wet && S0.fx === 'rain';
+  setFlakes(wet && S0.fx !== 'rain' ? S0.fx : night && W0 === WORLDS.volcano ? 'ash' : null);
   if (game) game.teams.forEach(t => { if (t.torchLight) t.torchLight.intensity = night ? 7 : 0; });
   skyWeather(w);
-  if (game) { SFX.ambience(world.setting, w); if (w === 'rain') { SFX.play('thunder'); flashScreen('#fff'); } }
-  $('weatherChip').textContent = { day: '☀️ Day', rain: '🌧️ Rain', night: '🌙 Night' }[w];
+  if (game) { SFX.ambience(world.setting, w); if (w === 'rain') { if (S0.thunder) { SFX.play('thunder'); flashScreen('#fff'); } else SFX.play('wave'); } }
+  $('weatherChip').textContent = { day: '☀️ Day', rain: S0.name, night: '🌙 Night' }[w];
 }
 async function setTide(high) {
   world.flooded = high; world.fields = {};
@@ -1170,11 +1404,12 @@ function skyWeather(w) {
   u.mieCoefficient.value = w === 'rain' ? 0.02 : 0.004;
   nightSky.visible = w === 'night';
   sky.visible = false; daySky.visible = w !== 'night';
-  daySkyU.top.value.set(w === 'rain' ? 0x4f5960 : 0x2f6fd0);
-  daySkyU.mid.value.set(w === 'rain' ? 0x7b868c : 0x8fbfe8);
-  daySkyU.bot.value.set(w === 'rain' ? 0x7d8c92 : (world ? world.fogColor : 0xbfd2d6));
+  const W0 = WD(), sk = w === 'rain' ? W0.storm.sky : W0.sky;
+  daySkyU.top.value.set(sk[0]);
+  daySkyU.mid.value.set(sk[1]);
+  daySkyU.bot.value.set(w === 'rain' ? W0.storm.fog : (world ? world.fogColor : 0xbfd2d6));
   daySkyU.sunAmt.value = w === 'rain' ? 0 : 1;
-  cloudMat.color.set(w === 'rain' ? 0x8a949b : w === 'night' ? 0x2a3550 : 0xffffff);
+  cloudMat.color.set(w === 'rain' ? 0x8a949b : w === 'night' ? 0x2a3550 : W0 === WORLDS.volcano ? 0x9a8580 : 0xffffff);
   cloudMat.opacity = w === 'rain' ? 1 : w === 'night' ? 0.5 : 0.9;
   clouds.children.forEach((c, i) => { c.visible = w === 'rain' || i % 3 !== 0; });
 }
@@ -1448,13 +1683,17 @@ const ANIMALS = {
   eagle: { file: 'Eagle', size: 2.2, yaw: 0, idle: 'Flying', walk: 'Flying', name: 'Eagle' },
 };
 const animalGltf = {}, animalMats = {};
+const TIGER_U = { stripeCol: { value: new THREE.Color(0x0a0605) }, stripeAmt: { value: 1 }, stripeGlow: { value: new THREE.Color(0) } };
 function tigerMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0xe8781e, roughness: 0.7 });
   m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, TIGER_U);
     sh.vertexShader = 'varying vec3 vStripe;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  vStripe = transformed;');
-    sh.fragmentShader = 'varying vec3 vStripe;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'varying vec3 vStripe;\nuniform vec3 stripeCol; uniform float stripeAmt; uniform vec3 stripeGlow;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float st = sin(vStripe.x * TIGER_FREQ + sin(vStripe.y * TIGER_FREQ * 0.45) * 1.7 + sin(vStripe.z * TIGER_FREQ * 0.35) * 0.9);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.04, 0.025, 0.02), smoothstep(0.5, 0.72, st));`);
+      float stM = smoothstep(0.5, 0.72, st) * stripeAmt;
+      diffuseColor.rgb = mix(diffuseColor.rgb, stripeCol, stM);`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += stripeGlow * stM;`);
   };
   return m;
 }
@@ -1488,6 +1727,15 @@ function prepAnimal(kind, gltf) {
     mats[o.material.name] = m;
   });
 }
+// re-colour and rename the big cat and the river beast for the current world
+function tintAnimals() {
+  const B = WD().beasts;
+  ANIMALS.tiger.name = B.tiger.name; ANIMALS.croc.name = B.croc.name;
+  TIGER_U.stripeCol.value.set(B.tiger.stripe); TIGER_U.stripeAmt.value = B.tiger.amt; TIGER_U.stripeGlow.value.set(B.tiger.glow);
+  for (const m of Object.values(animalMats.tiger || {})) if (m.defines && m.defines.TIGER_FREQ) m.color.set(B.tiger.body);
+  for (const [nm, m] of Object.entries(animalMats.croc || {})) if (nm.startsWith('CrocSkin')) { m.color.set(B.croc.skin); if (m.emissive) m.emissive.set(B.croc.glow); }
+}
+const beastOf = a => WD().beasts[a.kind === 'tiger' ? 'tiger' : 'croc'];
 function makeAnimalModel(kind) {
   const d = ANIMALS[kind], g = animalGltf[kind];
   const model = SkeletonUtils.clone(g.scene);
@@ -1546,7 +1794,7 @@ function spawnAnimals() {
   world.animals.forEach(a => world.group.remove(a.h.wrap)); world.eagles.forEach(e => world.group.remove(e.h.wrap));
   world.animals = []; world.eagles = [];
   const far = (x, y, n) => world.starts.every(s => man(s, { x, y }) >= n) && world.animals.every(a => man(a, { x, y }) >= 3);
-  const nT = isleRule('tigers', world.setting === 'jungle' ? 3 : 2);
+  const nT = isleRule('tigers', world.setting === 'seashore' ? 2 : 3);
   for (let i = 0; i < nT; i++) {
     const probe = { zone: 'land' };
     const p = findTile((x, y) => animalCan(probe, x, y) && far(x, y, 5) && man({ x, y }, world.treasure) > 1 &&
@@ -1646,7 +1894,7 @@ async function animalFlee(a) {
   a.x = p.x; a.y = p.y; a.cx = c.x; a.cz = c.z; a.pop = 0; a.h.wrap.scale.setScalar(0.01);
 }
 async function animalAttack(team, a) {
-  const nm = a.name.toLowerCase(), icon = a.kind === 'tiger' ? '🐅' : '🐊';
+  const nm = a.name.toLowerCase(), icon = beastOf(a).icon;
   log(`${icon} A ${nm} ${a.kind === 'tiger' ? 'pounces on' : 'lunges at'} ${team.name}!`);
   SFX.play(a.kind === 'tiger' ? 'growl' : 'snap'); if (!team.ai) slowmo(0.8, 0.4);
   a.heading = Math.atan2(team.cx - a.cx, team.cz - a.cz);
@@ -1684,7 +1932,7 @@ async function animalsAct() {
       const path = animalPath(a, tgt, steps);
       if (!path.length) continue;
       if (a.kind === 'tiger') SFX.play('snarl');
-      log(a.kind === 'tiger' ? `🐅 A tiger is stalking ${tgt.name}…` : `🐊 A crocodile glides towards ${tgt.name}…`);
+      log(a.kind === 'tiger' ? `${beastOf(a).icon} A ${a.name.toLowerCase()} is stalking ${tgt.name}…` : `${beastOf(a).icon} A ${a.name.toLowerCase()} glides towards ${tgt.name}…`);
       focusOn(a.cx, a.cz);
       const last = path[path.length - 1];
       a.x = last.x; a.y = last.y;
@@ -1873,7 +2121,7 @@ function updateDroneTags() {
   const v = viewTeam(), list = [];
   for (const sh of world.shrineObjs) if (!v.pieces.has(sh.id)) list.push(['shrine', sh.gem.position.x, sh.gy + 1, sh.gem.position.z]);
   for (const c of world.crateObjs) if (!c.taken) list.push(['crate', c.mesh.position.x, c.mesh.position.y + 1.2, c.mesh.position.z]);
-  for (const a of world.animals) list.push([a.kind === 'tiger' ? 'tiger' : 'croc', a.cx, Math.max(heightAt(a.cx, a.cz), waterY()) + 2, a.cz]);
+  for (const a of world.animals) list.push([beastOf(a).icon, a.cx, Math.max(heightAt(a.cx, a.cz), waterY()) + 2, a.cz]);
   for (const t of game.teams) list.push([t.id ? 'blue' : 'red', t.cx, groundY(t.cx, t.cz) + 3.4, t.cz]);
   if (v.pieces.size >= 3 && !game.dug) { const c = tileCenter(world.treasure.x, world.treasure.y); list.push(['x', c.x, heightAt(c.x, c.z) + 1.6, c.z]); }
   if (game.carrier === v) { const c = tileCenter(v.startX, v.startY); list.push(['camp', c.x, heightAt(c.x, c.z) + 2.4, c.z]); }
@@ -1882,7 +2130,7 @@ function updateDroneTags() {
     const it = list[i];
     sp.visible = !!it;
     if (!it) return;
-    sp.material = TAGMAT[it[0]];
+    sp.material = TAGMAT[it[0]] || emojiMat(it[0]);
     sp.position.set(it[1], it[2], it[3]);
     sp.scale.setScalar(clamp(camera.position.distanceTo(sp.position) * 0.055, 0.9, 3.2));
   });
@@ -2179,8 +2427,8 @@ function drawParchment(cv, team) {
   const blobPass = (extra, style) => { g.fillStyle = style; g.beginPath(); for (const [x, y, r] of blobs) { g.moveTo(x + r + extra, y); g.arc(x, y, r + extra, 0, 7); } g.fill(); };
   blobPass(5 * k, 'rgba(120,150,150,.18)');
   blobPass(1.6 * k, ink);
-  blobPass(0, '#a6bcae');
-  blobPass(-0.22 * s, '#b4c8b8');
+  blobPass(0, WD().paper.water[0]);
+  blobPass(-0.22 * s, WD().paper.water[1]);
   g.strokeStyle = inkA(0.35); g.lineWidth = 0.9 * k;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (wet(x, y) && R(x, y, 4) < 0.55) {
     const px = cx(x) + (R(x, y, 5) - 0.5) * s * 0.4, py = cy(y) + (R(x, y, 6) - 0.5) * s * 0.4, l = s * 0.18;
@@ -2228,7 +2476,7 @@ function drawParchment(cv, team) {
     g.fillStyle = fill; g.beginPath(); g.arc(px, py, r * 0.7, 0, 7); g.fill();
   };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (map[y][x] === JG && !wet(x, y)) {
-    for (let i = 0; i < 2; i++) tree(x * s + (0.28 + i * 0.44 + (R(x, y, 20 + i) - 0.5) * 0.15) * s, y * s + (0.3 + i * 0.2) * s, 0.2 * s, i ? '#7f9250' : '#6f8446');
+    for (let i = 0; i < 2; i++) tree(x * s + (0.28 + i * 0.44 + (R(x, y, 20 + i) - 0.5) * 0.15) * s, y * s + (0.3 + i * 0.2) * s, 0.2 * s, WD().paper.trees[i]);
   }
   // labels
   const label = (txt, x, y, rot, size = 9) => {
@@ -2559,15 +2807,16 @@ async function raftScene(team, lo, hi, dx, endTile, sim) {
     const lives0 = (has(team, 'Rafter') ? 4 : 3) + (team.logsBonus ? 1 : 0);
     const debris = [];
     const logGeo = new THREE.CylinderGeometry(0.2, 0.2, 1.1, 8).rotateZ(Math.PI / 2);
-    const crateGeo = new THREE.BoxGeometry(0.6, 0.5, 0.6);
+    const crateGeo = new THREE.BoxGeometry(0.6, 0.5, 0.6), iceGeo = new THREE.BoxGeometry(0.9, 0.35, 0.7), lavaRockGeo = GEO.rock.clone().scale(0.45, 0.45, 0.45);
     // glowing lane stripes on the water: gold = your lane, red = something is coming down that lane
     const laneMats = lanes.map(() => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15, depthWrite: false }));
     const laneGeo = new THREE.PlaneGeometry(1.0, 17).rotateX(-Math.PI / 2);
     const laneMeshes = lanes.map((lx, l) => { const m = new THREE.Mesh(laneGeo, laneMats[l]); m.position.set(rc.x + lx, waterY() + 0.04, rc.z - 7.5); m.renderOrder = 3; world.group.add(m); return m; });
-    const iconOf = d => RAFT_ICON[d.kind || (d.crate ? 'crate' : 'log')];
+    const RAW = { volcano: '🔥', snow: '🧊' }[world.setting];
+    const iconOf = d => d.kind === 'croc' ? emojiMat(WD().beasts.croc.icon) : (!d.kind && !d.crate && RAW) ? emojiMat(RAW) : RAFT_ICON[d.kind || (d.crate ? 'crate' : 'log')];
     const near = [null, null, null];
-    res = await runMini(`🛶 Raft the ${PLACES[world.setting].river}!`,
-      (world.setting === 'jungle' ? 'Logs, crates and crocodiles float down the river straight towards you!' : 'Logs, crocodiles and leaping piranhas float down the river towards you!') + ' A lane turns RED when something is coming in it: swipe left/right (or tap ◀ ▶) to move into a safe lane. Survive 12 seconds.' + (has(team, 'Rafter') ? ' Your Rafter gives you an extra life.' : '') + (game.weather === 'rain' ? ' The rain makes the river faster!' : ''), {
+    res = await runMini(WD().raft[0].replace('{river}', PLACES[world.setting].river),
+      WD().raft[1] + ' A lane turns RED when something is coming in it: swipe left/right (or tap ◀ ▶) to move into a safe lane. Survive 12 seconds.' + (has(team, 'Rafter') ? ' Your Rafter gives you an extra life.' : '') + (game.weather === 'rain' ? ' The rain makes the river faster!' : ''), {
         time: 0, lives: lives0, spawn: 0.4,
         update(dt) {
           this.time += dt;
@@ -2590,7 +2839,9 @@ async function raftScene(team, lo, hi, dx, endTile, sim) {
                 world.group.add(h.wrap); debris.push({ m: h.wrap, h, l, hit: false, kind: 'piranha', t: Math.random() * 3 });
               } else {
                 const crate = Math.random() < 0.3;
-                const m = new THREE.Mesh(crate ? crateGeo : logGeo, crate ? MAT.wood : MAT.bark);
+                const m = crate ? new THREE.Mesh(crateGeo, MAT.wood)
+                  : world.setting === 'volcano' ? new THREE.Mesh(lavaRockGeo, MAT.basalt)
+                  : world.setting === 'snow' ? new THREE.Mesh(iceGeo, MAT.ice) : new THREE.Mesh(logGeo, MAT.bark);
                 m.castShadow = true;
                 m.position.set(rc.x + lanes[l], waterY() + 0.08, rc.z - 16);
                 m.scale.setScalar(0.5);
@@ -2781,6 +3032,7 @@ async function rollDice(team) {
   let mp = n + scout + team.bonus + team.compass;
   const ex = [scout ? '+1 Scout' : '', team.bonus ? `+${team.bonus} bonus` : '', team.compass ? `+${team.compass} compass` : ''].filter(Boolean);
   if (game.carrier === team) { mp = Math.max(1, mp - 2); ex.push('−2 heavy chest'); }
+  if (game.weather === 'rain' && WD().storm.slow) { mp = Math.max(1, mp - 1); ex.push(`−1 ${WD().storm.name.slice(WD().storm.name.indexOf(' ') + 1).toLowerCase()}`); }
   log(`🎲 ${team.leader} rolled ${n}${ex.length ? ` (${ex.join(', ')})` : ''}: ${mp} moves.`);
   team.bonus = 0; team.compass = 0;
   game.reach = reachable(team, mp); game.best = undefined;
@@ -3177,12 +3429,59 @@ async function newRound() {
   const w = curWeather(); // each weather lasts a few rounds
   if (w !== game.weather) {
     applyWeather(w);
-    const msg = { day: ['☀️ The sun rises.', '☀️ Morning'], rain: ['🌧️ A tropical storm rolls in: wet rock and a wild river!', '🌧️ Storm!'], night: ['🌙 Night falls. Tigers hunt in the dark…', '🌙 Nightfall'] }[w];
+    const B = WD().beasts.tiger;
+    const msg = { day: ['☀️ The sun rises.', '☀️ Morning'], rain: WD().storm.msg, night: [`🌙 Night falls. ${B.icon} ${B.name}s hunt in the dark…`, '🌙 Nightfall'] }[w];
     log(msg[0]); banner(msg[1]); await sleep(1400); banner(null);
   }
   if (world.setting === 'seashore' && (game.round - 1) % 3 === 0) await setTide(!world.flooded);
+  if (world.setting === 'volcano' && game.round % isleRule('erupt', 4) === 0 && !game.over) await eruption();
   if (game.over) return;
   await animalsAct();
+}
+
+// ---------- Volcano eruptions: lava bombs arc out of the crater ----------
+function eruptFx() {
+  banner('🌋 ERUPTION!', 'bad'); SFX.play('thunder'); SFX.play('rocks'); cam.shake = 0.7; flashScreen('#ff6a10');
+  const glow = volcanoFx.children.find(o => o.isPointLight);
+  if (glow) { glow.intensity = 240; setTimeout(() => { glow.intensity = 60; }, 2200); }
+}
+function lavaBomb(p, delay) {
+  return new Promise(res => setTimeout(() => {
+    if (!world) return res();
+    const c = tileCenter(p.x, p.y), gy = Math.max(heightAt(c.x, c.z), waterY());
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffa030 }));
+    ball.add(new THREE.PointLight(0xff6010, 10, 9, 2));
+    const from = new V3(VOLC.x, VOLC.top, VOLC.z), to = new V3(c.x, gy, c.z), t0 = performance.now(), g = world.group;
+    g.add(ball);
+    const tick = () => {
+      const k = Math.min(1, (performance.now() - t0) / 1700);
+      ball.position.lerpVectors(from, to, k); ball.position.y += Math.sin(k * Math.PI) * 45;
+      if (k < 1) return;
+      tickers.delete(tick); g.remove(ball);
+      if (world && world.group === g) { rockfall(c.x, c.z); sparkles(c.x, gy + 0.3, c.z, 35); }
+      cam.shake = Math.max(cam.shake, 0.3); SFX.play('hit');
+      res();
+    };
+    tickers.add(tick);
+  }, delay));
+}
+async function eruption() {
+  log('🌋 The volcano erupts! Lava bombs rain down…');
+  if (online() && NET.live) netSend({ t: 'erupt' });
+  eruptFx();
+  const spots = [];
+  for (const t of game.teams) {
+    if (!alive(t).length) continue;
+    const opts = [[0, 0], ...DIRS].map(([dx, dy]) => ({ x: t.x + dx, y: t.y + dy })).filter(q => inB(q.x, q.y));
+    spots.push(pick(opts));
+  }
+  for (let i = 0; i < 4; i++) spots.push({ x: 1 + rand(W - 2), y: rand(H) });
+  await Promise.all(spots.map((q, i) => lavaBomb(q, i * 220)));
+  for (const t of game.teams) {
+    if (game.over) break;
+    if (spots.some(q => q.x === t.x && q.y === t.y)) { log(`🔥 A lava bomb lands right on ${t.name}!`); flashScreen('#ff6a10'); damage(t, 1); }
+  }
+  await sleep(500); banner(null);
 }
 
 async function humanRoll() {
@@ -3240,29 +3539,35 @@ async function aiTurn(team) {
 }
 
 // ======================================================================
-// Adventure campaign: 10 islands, each with its own rule, rival and 3 stars
+// Adventure campaign: 13 islands, each with its own rule, rival and 3 stars
 // ======================================================================
 const ISLANDS = [
-  { id: 1, name: 'Parrot Cove', icon: '🦜', setting: 'jungle', diff: 'easy', rival: 'Chief Toro', par: 13, x: 10, y: 74,
+  { id: 1, name: 'Parrot Cove', icon: '🦜', setting: 'jungle', diff: 'easy', rival: 'Chief Toro', par: 13, x: 7, y: 80,
     rule: 'A gentle first hunt: no special dangers.', story: 'Your voyage begins! Old Captain Ember hid a piece of the legendary Sunken Crown on each of ten islands. Chief Toro wants them too. Beat him to the first chest!' },
-  { id: 2, name: 'Turtle Beach', icon: '🐢', setting: 'seashore', diff: 'easy', rival: 'Chief Toro', par: 13, x: 24, y: 56,
+  { id: 2, name: 'Turtle Beach', icon: '🐢', setting: 'seashore', diff: 'easy', rival: 'Chief Toro', par: 13, x: 17, y: 60,
     rule: 'The tide floods the low sand every few rounds.', story: 'Sea turtles guard this sunny beach. Watch the tide: low sand vanishes under the waves when it rolls in.' },
-  { id: 3, name: 'Misty Hollow', icon: '🌫️', setting: 'jungle', diff: 'normal', rival: 'Mad Marlo', par: 13, x: 20, y: 30, fog: 0.4,
+  { id: 3, name: 'Misty Hollow', icon: '🌫️', setting: 'jungle', diff: 'normal', rival: 'Mad Marlo', par: 13, x: 10, y: 36, fog: 0.4,
     rule: 'Thick mist: you can only see nearby. Use the maps and the drone!', story: 'A strange mist hangs over this valley. Mad Marlo, a sneaky treasure thief, is already searching. Fly your 🚁 drone to scout through the fog.' },
-  { id: 4, name: 'Tiger Ridge', icon: '🐅', setting: 'jungle', diff: 'normal', rival: 'Mad Marlo', par: 13, x: 38, y: 16, tigers: 5,
+  { id: 4, name: 'Tiger Ridge', icon: '🐅', setting: 'jungle', diff: 'normal', rival: 'Mad Marlo', par: 13, x: 24, y: 18, tigers: 5,
     rule: 'Five tigers roam the ridge.', story: 'The locals call it Tiger Ridge for a reason. Keep your Fighter healthy and stay away from the big cats.' },
-  { id: 5, name: 'Storm Bay', icon: '⛈️', setting: 'seashore', diff: 'normal', rival: 'Captain Sable', par: 13, x: 52, y: 34, weather: ['rain', 'rain', 'day'],
+  { id: 5, name: 'Storm Bay', icon: '⛈️', setting: 'seashore', diff: 'normal', rival: 'Captain Sable', par: 13, x: 36, y: 36, weather: ['rain', 'rain', 'day'],
     rule: 'Endless storms: slippery cliffs, wild rivers and shaky bridges.', story: 'Captain Sable, the pirate queen, sails into Storm Bay. Lightning cracks above the waves. Hold on tight on those bridges!' },
-  { id: 6, name: "Smugglers' Reef", icon: '🏴‍☠️', setting: 'seashore', diff: 'normal', rival: 'Captain Sable', par: 12, x: 48, y: 62, ambush: 0.4, crates: 5,
+  { id: 6, name: "Smugglers' Reef", icon: '🏴‍☠️', setting: 'seashore', diff: 'normal', rival: 'Captain Sable', par: 12, x: 30, y: 62, ambush: 0.4, crates: 5,
     rule: 'Smugglers ambush often, but there are extra supply crates.', story: "Smugglers hide their loot all over the reef. More crates to open, but they don't like visitors…" },
-  { id: 7, name: 'Moonlight Isle', icon: '🌙', setting: 'jungle', diff: 'normal', rival: 'The Shadow', par: 13, x: 66, y: 76, weather: ['night'], start: { torch: 1 },
+  { id: 7, name: 'Moonlight Isle', icon: '🌙', setting: 'jungle', diff: 'normal', rival: 'The Shadow', par: 13, x: 44, y: 82, weather: ['night'], start: { torch: 1 },
     rule: 'Eternal night: tigers hunt further in the dark. You start with a 🔥 torch.', story: 'The sun never rises on Moonlight Isle. A mysterious rival called The Shadow moves silently through the trees.' },
-  { id: 8, name: 'Croc Delta', icon: '🐊', setting: 'jungle', diff: 'hard', rival: 'The Shadow', par: 12, x: 72, y: 48, crocs: 3,
+  { id: 8, name: 'Croc Delta', icon: '🐊', setting: 'jungle', diff: 'hard', rival: 'The Shadow', par: 12, x: 54, y: 60, crocs: 3,
     rule: 'Crocodiles crowd every river bank.', story: 'The rivers here split into a hundred channels, and every one is full of hungry crocodiles. Raft carefully!' },
-  { id: 9, name: 'Fever Marsh', icon: '🦟', setting: 'seashore', diff: 'hard', rival: 'Baron Grimm', par: 12, x: 80, y: 22, hp: 2, start: { medkit: 2 },
+  { id: 9, name: 'Fever Marsh', icon: '🦟', setting: 'seashore', diff: 'hard', rival: 'Baron Grimm', par: 12, x: 50, y: 30, hp: 2, start: { medkit: 2 },
     rule: 'Swamp fever: your crew starts with 2 hearts each. You carry 2 🩹 medkits.', story: 'The marsh air makes everyone weak. Baron Grimm, the richest treasure hunter alive, thinks this is his chance to win.' },
-  { id: 10, name: 'Skull Island', icon: '💀', setting: 'jungle', diff: 'hard', rival: 'Baron Grimm', par: 11, x: 90, y: 58, fog: 0.6, tigers: 4, weather: ['night', 'rain', 'day'], wEvery: 2, limit: 16,
-    rule: 'The final island: fog, storms, night, 4 tigers, and the chest must be home by round 16!', story: 'The last piece of the Sunken Crown lies on Skull Island. Everything you have learned comes down to this. Bring it home before the volcano wakes at round 16!' },
+  { id: 10, name: 'Skull Island', icon: '💀', setting: 'jungle', diff: 'hard', rival: 'Baron Grimm', par: 11, x: 64, y: 14, fog: 0.6, tigers: 4, weather: ['night', 'rain', 'day'], wEvery: 2, limit: 16,
+    rule: 'Fog, storms, night, 4 tigers, and the chest must be home by round 16!', story: 'The last piece of the Sunken Crown lies on Skull Island. Everything you have learned comes down to this. Bring it home before the volcano wakes at round 16!' },
+  { id: 11, name: 'Frostbite Pass', icon: '❄️', setting: 'snow', diff: 'hard', rival: 'Ivana Frost', par: 12, x: 78, y: 28, weather: ['day', 'rain', 'day', 'night'], wEvery: 2,
+    rule: 'Blizzards come often (−1 move while they last). Snow leopards hunt at night.', story: 'The Sunken Crown glows with a secret map to three Lost Lands! The first is a frozen mountain pass. Ivana Frost, the ice queen of treasure hunters, is already climbing.' },
+  { id: 12, name: 'Sunscorch Dunes', icon: '🏜️', setting: 'desert', diff: 'hard', rival: 'Sultan Zarik', par: 12, x: 72, y: 58, weather: ['day', 'rain', 'day'], wEvery: 2, ambush: 0.3,
+    rule: 'Sandstorms (−1 move), hidden quicksand and tomb robbers in every dune.', story: 'The second Lost Land is a sea of sand. Sultan Zarik and his tomb robbers guard the Old Obelisk. Bring water and watch your step!' },
+  { id: 13, name: 'Mount Ember', icon: '🌋', setting: 'volcano', diff: 'hard', rival: 'Baron Grimm', par: 12, x: 90, y: 76, erupt: 3, limit: 18,
+    rule: 'The volcano erupts every 3 rounds, and the chest must be home by round 18!', story: "The last Lost Land: a living volcano. Baron Grimm has followed you all the way here. Grab Captain Ember's final treasure before the mountain blows!" },
 ];
 const REWARDS = [
   { stars: 3, icon: '🪢', name: 'Rope', desc: 'start every game with a rope', apply: t => { t.items.rope = (t.items.rope || 0) + 1; } },
@@ -3271,6 +3576,8 @@ const REWARDS = [
   { stars: 14, icon: '🧭', name: 'Compass', desc: 'start every game with a compass', apply: t => { t.items.compass = (t.items.compass || 0) + 1; } },
   { stars: 18, icon: '🔪', name: 'Machete', desc: 'start every game with a machete', apply: t => { t.items.machete = (t.items.machete || 0) + 1; } },
   { stars: 24, icon: '❤️', name: 'Brave leader', desc: 'your leader gets a 4th heart', apply: t => { t.members[0].hp = t.members[0].max = t.members[0].max + 1; } },
+  { stars: 30, icon: '🔥', name: 'Torch', desc: 'start every game with a torch', apply: t => { t.items.torch = (t.items.torch || 0) + 1; } },
+  { stars: 36, icon: '🪤', name: 'Trap', desc: 'start every game with a trap', apply: t => { t.items.trap = (t.items.trap || 0) + 1; } },
 ];
 const CAMP = {
   save: JSON.parse(localStorage.getItem('tr_camp') || '{}'),
@@ -3314,7 +3621,7 @@ function drawCampaign() {
 function showIsle(i) {
   $('isleIcon').textContent = i.icon;
   $('isleName').textContent = `Island ${i.id}: ${i.name}`;
-  $('isleMeta').textContent = `${i.setting === 'jungle' ? '🌴 Jungle' : '🏝️ Seashore'} · Rival: ${i.rival} · ${{ easy: '🙂 Easy', normal: '😎 Normal', hard: '😈 Hard' }[i.diff]}`;
+  $('isleMeta').textContent = `${WORLDS[i.setting].label} · Rival: ${i.rival} · ${{ easy: '🙂 Easy', normal: '😎 Normal', hard: '😈 Hard' }[i.diff]}`;
   $('isleStory').textContent = i.story;
   $('isleRule').textContent = '⚠️ ' + i.rule;
   const s = CAMP.stars(i.id);
@@ -3533,6 +3840,7 @@ function onNet(m) {
     moveAlong(g, pts, m.sp);
     if (m.who[0] === 'T' && cam.mode === 'free') focusOn(pts[pts.length - 1].x, pts[pts.length - 1].z);
   } else if (m.t === 'log') log(m.s);
+  else if (m.t === 'erupt') { eruptFx(); setTimeout(() => banner(null), 2500); }
   else if (m.t === 'float') { const t = game.teams[m.id]; if (t) floatAt(t, m.s, m.c); }
   else if (m.t === 'turn') { applySnap(m.s); startTurn(); }
   else if (m.t === 'end') { applySnap(m.s); NET.applying = true; endGame(game.teams[m.w], m.text); NET.applying = false; }
@@ -3666,7 +3974,8 @@ async function endGame(winner, text) {
       const got = REWARDS.filter(r => r.stars > before && r.stars <= CAMP.total());
       $('winStars').innerHTML = starGoals(I).map((g, k) => `<div class="${k < n ? 'got' : ''}">${k < n ? '⭐' : '☆'} ${g}</div>`).join('');
       if (got.length) $('winReward').textContent = `🎁 New reward${got.length > 1 ? 's' : ''}: ${got.map(r => `${r.icon} ${r.name} (${r.desc})`).join(', ')}!`;
-      if (last) $('winText').textContent = `${text} You found the last piece of the Sunken Crown! 👑 Captain Ember's treasure is complete. Try for all 30 stars!`;
+      if (last) $('winText').textContent = `${text} You conquered all three Lost Lands! 👑 You are a true legend of the seas. Try for all ${ISLANDS.length * 3} stars!`;
+      else if (I.id === 10) $('winText').textContent = `${text} The Sunken Crown is complete! 👑 But its jewels glow with a map to three Lost Lands…`;
       else { $('nextBtn').style.display = ''; $('nextBtn').textContent = `⛵ Next: ${ISLANDS[I.id].icon} ${ISLANDS[I.id].name}`; }
     } else $('winStars').innerHTML = `<div>${I.rival} wins this island for now. Try a new plan and sail again!</div>`;
   }
@@ -3706,8 +4015,8 @@ function startGame(net = null) {
   cam.view = 'orbit'; syncViewUI();
   const st = game.teams[game.cur];
   controls.target.set(st.cx, 0, st.cz); camera.position.set(st.cx * 0.6, 20, st.cz + 22);
-  log(`🗺️ The hunt begins at the ${setting}! Your map is torn: find 2 more pieces at the glowing shrines 💎, dig at the X, then carry the chest home to camp ⛺.`);
-  log(`🐅 Tigers prowl and 🐊 crocodiles lurk in the water. Open 📦 crates for useful gear.`);
+  log(`🗺️ The hunt begins in ${WORLDS[setting].title}! Your map is torn: find 2 more pieces at the glowing shrines 💎, dig at the X, then carry the chest home to camp ⛺.`);
+  log(WORLDS[setting].intro);
   log(`${st.leader} goes first.`);
   const I = CAMP.isle;
   if (I) {
@@ -3866,7 +4175,7 @@ function frame() {
     updateChest(dt);
     refreshMaps(dt);
   }
-  updateRain(dt); updateSky(dt); updateFloats(rdt); updateTreeOcclusion(rdt);
+  updateRain(dt); updateWorldFx(dt); updateSky(dt); updateFloats(rdt); updateTreeOcclusion(rdt);
   tickers.forEach(f => f(dt));
   if (MG.active) MG.active.update(dt);
   if (game) game.groups.forEach(g => updateGroup(g, dt));
@@ -3888,7 +4197,7 @@ frame();
     $('startBtn').textContent = `Loading explorers and animals… ${++done}/${files.length}`;
     if (k === 'soldier') soldier = g; else prepAnimal(k, g);
   }))).then(() => {
-    if (!game) spawnAnimals();
+    tintAnimals(); if (!game) spawnAnimals();
     modelsReady = true; $('campBtn').disabled = false; $('joinBtn').disabled = false; $('hostBtn').disabled = false; syncStart();
     const room = new URLSearchParams(location.search).get('room');
     if (room && !game) { document.querySelector('#modeRow .choice[data-v="online"]').click(); $('joinCode').value = room.toUpperCase(); joinRoom(room); }
